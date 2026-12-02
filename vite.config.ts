@@ -39,11 +39,17 @@ export default defineConfig({
 		 * `prepare` run the CLI without going through this plugin, and the CLI's own
 		 * default (cookie/globalVariable/baseLocale) would otherwise overwrite the
 		 * generated runtime with different behaviour.
+		 *
+		 * `outputStructure` keeps the physical per-message files that Paraglide 2 wrote
+		 * and the CLI still writes. Paraglide 3 defaults its Vite plugin to virtual modules,
+		 * which the worker bundle (`retirementWorker.ts` imports messages, but `worker.plugins`
+		 * has no Paraglide plugin) cannot resolve, so `vite build` fails without it.
 		 */
 		paraglideVitePlugin({
 			project: './project.inlang',
 			outdir: './src/lib/paraglide',
-			strategy: ['localStorage', 'preferredLanguage', 'baseLocale']
+			strategy: ['localStorage', 'preferredLanguage', 'baseLocale'],
+			outputStructure: 'message-modules'
 		}),
 		wasm(),
 		topLevelAwait()
