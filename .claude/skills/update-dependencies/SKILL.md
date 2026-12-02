@@ -167,9 +167,9 @@ the browser smoke. The strict subshell stops at the first failure:
 ```sh
 (
   set -euo pipefail
-  pnpm exec playwright install chromium
-  (cd rust-engine && wasm-pack build --target web)
+  (cd rust-engine && wasm-pack build --target web)   # first: package.json depends on rust-engine/pkg
   pnpm install --frozen-lockfile
+  pnpm exec playwright install chromium              # needs the installed playwright package
   pnpm run lint
   pnpm run check
   pnpm exec vitest run                       # client (browser) and server projects; CI runs server only
@@ -177,18 +177,23 @@ the browser smoke. The strict subshell stops at the first failure:
   node --test scripts/check-pages-deployment.test.mjs
   pnpm run test:blocklength
   pnpm run build
-  node .claude/skills/update-dependencies/smoke-preview.mjs
+  node .claude/skills/update-dependencies/smoke-build.mjs
   pnpm run build:root
-  RETIREMENT_HOSTING=root node .claude/skills/update-dependencies/smoke-preview.mjs
-  ! grep -rlE 'api\.mapbox|tile\.openstreetmap|basemaps\.cartocdn|openmaptiles' build
+  RETIREMENT_HOSTING=root node .claude/skills/update-dependencies/smoke-build.mjs
 )
 ```
 
-- `smoke-preview.mjs` serves `build/` with `vite preview` under the base path the build used,
-  clicks Calculate in headless Chromium, and fails on a page or console error, a request to
-  another origin, a cookie, unapplied styles or no rendered chart. It is the only gate that
-  loads the built bundle with its worker and wasm.
-- The last line enforces the README §1 privacy claim: no map-tile host in the shipped bundle.
+- Both builds write `build/`, so each smoke runs straight after its own build.
+  `smoke-build.mjs` serves `build/` itself, the artifact Publish Dist packages and Deploy Pages
+  uploads, at the base path the build used. It does not use `vite preview`, which serves
+  SvelteKit's intermediate `.svelte-kit/output` and so would miss broken adapter output.
+- The smoke first scans every file in `build/` for a map-tile host (the README §1 privacy
+  claim); a match or an unreadable file fails. In headless Chromium it then waits for the
+  automatic startup run, changes the simulation count, clicks Calculate, and requires the
+  status to report results for the new count. That count is set only on success, so charts
+  left from the startup run cannot pass it. It also fails on an error box, a missing forecast
+  chart, a page or console error, a request to another origin, a cookie, or unapplied styles.
+  It is the only gate that loads the shipped bundle with its worker and wasm.
 - `cargo clippy --all-targets` is not a CI gate; run it and report only warnings this branch
   introduces.
 - If a gate fails, find whether the update caused it (`git stash`, or rerun on `origin/main`)
