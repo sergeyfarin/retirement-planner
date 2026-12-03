@@ -192,7 +192,8 @@ the browser smoke. The strict subshell stops at the first failure:
   automatic startup run, changes the simulation count, clicks Calculate, and requires the
   status to report results for the new count. That count is set only on success, so charts
   left from the startup run cannot pass it. It also fails on an error box, a missing forecast
-  chart, a page or console error, a request to another origin, a cookie, or unapplied styles.
+  chart, a page or console error, a request to any other origin (exact origin match, workers
+  included), any WebSocket, a cookie, or unapplied styles.
   It is the only gate that loads the shipped bundle with its worker and wasm.
 - `cargo clippy --all-targets` is not a CI gate; run it and report only warnings this branch
   introduces.

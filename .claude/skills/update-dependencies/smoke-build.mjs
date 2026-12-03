@@ -23,7 +23,8 @@
  *    clicked, and the status must report results for the new count. That count is set only
  *    when a run succeeds, so charts left over from the startup run cannot satisfy it. No
  *    error box may be shown, and the forecast chart must be drawn.
- * 4. Throughout: no uncaught page error or console error, no request to another origin,
+ * 4. Throughout: no uncaught page error or console error, no request to another origin
+ *    (pages and workers, exact origin match), no WebSocket at all,
  *    and no cookie.
  */
 import { createServer } from 'node:http';
@@ -100,12 +101,15 @@ try {
 	page.on('console', (msg) => {
 		if (msg.type() === 'error') failures.push(`console error: ${msg.text()}`);
 	});
-	page.on('request', (req) => {
-		const url = req.url();
-		if (!url.startsWith(origin) && !url.startsWith('data:') && !url.startsWith('blob:')) {
-			failures.push(`off-origin request: ${url}`);
-		}
+	// Compare parsed origins exactly: a prefix test would let http://localhost:43190 pass as
+	// http://localhost:4319. The context listener also sees requests made by workers.
+	context.on('request', (req) => {
+		const url = new URL(req.url());
+		if (url.protocol === 'data:' || url.protocol === 'blob:') return;
+		if (url.origin !== origin) failures.push(`off-origin request: ${url.href}`);
 	});
+	// WebSockets raise no `request` event. The app has no backend, so any socket is a failure.
+	page.on('websocket', (ws) => failures.push(`WebSocket opened: ${ws.url()}`));
 
 	const response = await page.goto(`${origin}${base}`, { waitUntil: 'networkidle' });
 	if (!response?.ok()) throw new Error(`${base} answered ${response?.status()}`);
