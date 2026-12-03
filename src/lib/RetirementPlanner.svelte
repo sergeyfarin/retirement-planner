@@ -2124,8 +2124,10 @@
 			<a
 				href="https://github.com/sergeyfarin/retirement-planner"
 				target="_blank"
-				rel="noopener noreferrer">{m.link_github()}</a
+				rel="noopener noreferrer"
 			>
+				{m.link_github()}
+			</a>
 			<a href="https://farin.nl" target="_blank" rel="noopener noreferrer">{m.link_homepage()}</a>
 		</nav>
 	</div>

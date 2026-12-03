@@ -134,9 +134,9 @@
 							</tr>
 						{:else}
 							<tr>
-								<th scope="row"
-									>{m.row_difficult_balance_at_age({ age: fmtNum(input.simulateUntilAge) })}</th
-								>
+								<th scope="row">
+									{m.row_difficult_balance_at_age({ age: fmtNum(input.simulateUntilAge) })}
+								</th>
 								<td class="mono-value">{fmtCompactCurrency(stats.finalLow)}</td>
 							</tr>
 						{/if}
@@ -159,22 +159,22 @@
 						<caption>{m.caption_tested_adjustments({ percent: targetPercent })}</caption>
 						<tbody>
 							{#if actionableRecommendations.spendingReductionPercent != null}<tr>
-									<th scope="row">{m.row_spend_less_from_now()}</th><td class="mono-value"
-										>{m.value_about_percent({
+									<th scope="row">{m.row_spend_less_from_now()}</th><td class="mono-value">
+										{m.value_about_percent({
 											value: fmtNum(actionableRecommendations.spendingReductionPercent)
-										})}</td
-									>
+										})}
+									</td>
 								</tr>{/if}
 							{#if actionableRecommendations.monthsLonger != null}<tr>
-									<th scope="row"
-										>{actionableRecommendations.spendingReductionPercent != null
+									<th scope="row">
+										{actionableRecommendations.spendingReductionPercent != null
 											? m.row_or_retire_later_by()
-											: m.row_retire_later_by()}</th
-									><td class="mono-value"
-										>{m.value_about_months({
+											: m.row_retire_later_by()}
+									</th><td class="mono-value">
+										{m.value_about_months({
 											value: fmtNum(Math.ceil(actionableRecommendations.monthsLonger / 6) * 6)
-										})}</td
-									>
+										})}
+									</td>
 								</tr>{/if}
 						</tbody>
 					</table>
@@ -191,8 +191,9 @@
 				{:else if bestScenario}
 					<p class="card-note">
 						{m.best_scenario_lead()}
-						<strong>{Math.round(bestScenario.successProbability * 100)}%</strong
-						>{#if bestScenarioChanges.length > 0}
+						<strong>
+							{Math.round(bestScenario.successProbability * 100)}%
+						</strong>{#if bestScenarioChanges.length > 0}
 							{m.best_scenario_with({
 								changes: bestScenarioChanges.join(` ${m.join_and()} `)
 							})}{/if}.
@@ -218,11 +219,9 @@
 			</p>
 
 			<table class="stat-table stat-table-compact">
-				<caption
-					>{alreadyRetired
-						? m.caption_portfolio_comparison()
-						: m.caption_projected_balance()}</caption
-				>
+				<caption>
+					{alreadyRetired ? m.caption_portfolio_comparison() : m.caption_projected_balance()}
+				</caption>
 				<tbody>
 					{#each retirementRows as row (row.label)}
 						{#if row.value != null}

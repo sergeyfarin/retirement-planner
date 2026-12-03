@@ -260,11 +260,14 @@
 			<div>
 				<div class="data-table">
 					<div class="table-header">
-						<span>{m.th_income_sources()}</span><span>{m.th_from()}</span><span>{m.th_to()}</span
-						><span>{m.th_yearly()}</span><span
+						<span>{m.th_income_sources()}</span><span>{m.th_from()}</span><span>
+							{m.th_to()}
+						</span><span>{m.th_yearly()}</span><span
 							class="inflation-cell"
-							title={m.title_inflation_adjusted()}>{m.th_inflation_adjusted_short()}</span
-						><span></span>
+							title={m.title_inflation_adjusted()}
+						>
+							{m.th_inflation_adjusted_short()}
+						</span><span></span>
 					</div>
 					<!-- The salary row spans current age → retirement age, an interval that is empty
 					     once retirement is today. It is hidden rather than zeroed so it keeps its
@@ -325,11 +328,11 @@
 			<div class="section-split">
 				<div class="data-table">
 					<div class="table-header">
-						<span>{m.th_expenses()}</span><span>{m.th_from()}</span><span>{m.th_to()}</span><span
-							>{m.th_yearly()}</span
-						><span class="inflation-cell" title={m.title_inflation_adjusted()}
-							>{m.th_inflation_adjusted_short()}</span
-						><span></span>
+						<span>{m.th_expenses()}</span><span>{m.th_from()}</span><span>{m.th_to()}</span><span>
+							{m.th_yearly()}
+						</span><span class="inflation-cell" title={m.title_inflation_adjusted()}>
+							{m.th_inflation_adjusted_short()}
+						</span><span></span>
 					</div>
 					{#each spendingPeriods as period (period.id)}
 						<div class="table-row">
@@ -376,8 +379,9 @@
 								/>
 							</span>
 							{#if period.id !== 'sp-default'}
-								<button class="btn-remove" onclick={() => removeSpendingPeriod(period.id)}>×</button
-								>
+								<button class="btn-remove" onclick={() => removeSpendingPeriod(period.id)}>
+									×
+								</button>
 							{:else}
 								<span></span>
 							{/if}
@@ -537,13 +541,13 @@
 			</label>
 			<div class="allocation-head">
 				<span>{m.label_investment_split()}</span>
-				<span class="mono-value"
-					>{m.allocation_summary({
+				<span class="mono-value">
+					{m.allocation_summary({
 						stocks: stockAllocationPercent,
 						bonds: bondAllocationPercent,
 						bank: bankAllocationPercent
-					})}</span
-				>
+					})}
+				</span>
 			</div>
 			<div class="allocation-slider-wrap" aria-label={m.aria_investment_split_slider()}>
 				<div class="allocation-track">
@@ -621,13 +625,16 @@
 					{#if showHistoricalMethodologyInfo}
 						<br />{m.historical_methodology()}
 						<a href="https://stooq.com/q/d/" target="_blank" rel="noopener noreferrer">Stooq</a>,
-						<a href="https://fred.stlouisfed.org/" target="_blank" rel="noopener noreferrer">FRED</a
-						>,
+						<a href="https://fred.stlouisfed.org/" target="_blank" rel="noopener noreferrer">
+							FRED
+						</a>,
 						<a
 							href="https://github.com/sergeyfarin/retirement-planner#31-historical-sources-per-region"
 							target="_blank"
-							rel="noopener noreferrer">{m.link_full_methodology()}</a
-						>.
+							rel="noopener noreferrer"
+						>
+							{m.link_full_methodology()}
+						</a>.
 					{/if}
 					<button
 						type="button"
@@ -753,8 +760,8 @@
 				<tbody>
 					<tr>
 						<td>{m.row_stocks()}</td>
-						<td
-							><input
+						<td>
+							<input
 								type="text"
 								inputmode="decimal"
 								value={fmtPercentInputSig3(investmentMetrics.stockMean)}
@@ -766,10 +773,10 @@
 									onInvestmentMetricChange();
 								}}
 								disabled={input.simulationMode === 'historical' && !input.historicalMomentTargeting}
-							/></td
-						>
-						<td
-							><input
+							/>
+						</td>
+						<td>
+							<input
 								type="text"
 								inputmode="decimal"
 								value={fmtPercentInputSig3(investmentMetrics.stockStd)}
@@ -781,8 +788,8 @@
 									onInvestmentMetricChange();
 								}}
 								disabled={input.simulationMode === 'historical' && !input.historicalMomentTargeting}
-							/></td
-						>
+							/>
+						</td>
 						<td
 							title={m.variance_drag_title({
 								value: fmtPercentDisplay(
@@ -790,14 +797,15 @@
 									2
 								)
 							})}
-							>{fmtPercentDisplay(
+						>
+							{fmtPercentDisplay(
 								investmentMetrics.stockMean -
 									(investmentMetrics.stockStd * investmentMetrics.stockStd) / 2,
 								1
-							)}</td
-						>
-						<td
-							><input
+							)}
+						</td>
+						<td>
+							<input
 								type="text"
 								inputmode="decimal"
 								value={fmtNum(investmentMetrics.stockSkew, 2)}
@@ -806,10 +814,10 @@
 									onInvestmentMetricChange();
 								}}
 								disabled={input.simulationMode === 'historical' && !input.historicalMomentTargeting}
-							/></td
-						>
-						<td
-							><input
+							/>
+						</td>
+						<td>
+							<input
 								type="text"
 								inputmode="decimal"
 								value={fmtNum(investmentMetrics.stockKurt, 2)}
@@ -818,23 +826,24 @@
 									onInvestmentMetricChange();
 								}}
 								disabled={input.simulationMode === 'historical' && !input.historicalMomentTargeting}
-							/></td
-						>
-						<td
-							><button
+							/>
+						</td>
+						<td>
+							<button
 								type="button"
 								class="assumptions-reset-cell-btn"
 								onclick={resetStockMetricsToDefault}
 								disabled={input.simulationMode === 'historical' && !input.historicalMomentTargeting}
-								>{m.btn_reset()}</button
-							></td
-						>
+							>
+								{m.btn_reset()}
+							</button>
+						</td>
 					</tr>
 
 					<tr>
 						<td>{m.row_bonds()}</td>
-						<td
-							><input
+						<td>
+							<input
 								type="text"
 								inputmode="decimal"
 								value={fmtPercentInputSig3(investmentMetrics.bondMean)}
@@ -846,10 +855,10 @@
 									onInvestmentMetricChange();
 								}}
 								disabled={input.simulationMode === 'historical' && !input.historicalMomentTargeting}
-							/></td
-						>
-						<td
-							><input
+							/>
+						</td>
+						<td>
+							<input
 								type="text"
 								inputmode="decimal"
 								value={fmtPercentInputSig3(investmentMetrics.bondStd)}
@@ -858,8 +867,8 @@
 									onInvestmentMetricChange();
 								}}
 								disabled={input.simulationMode === 'historical' && !input.historicalMomentTargeting}
-							/></td
-						>
+							/>
+						</td>
 						<td
 							title={m.variance_drag_title({
 								value: fmtPercentDisplay(
@@ -867,14 +876,15 @@
 									2
 								)
 							})}
-							>{fmtPercentDisplay(
+						>
+							{fmtPercentDisplay(
 								investmentMetrics.bondMean -
 									(investmentMetrics.bondStd * investmentMetrics.bondStd) / 2,
 								1
-							)}</td
-						>
-						<td
-							><input
+							)}
+						</td>
+						<td>
+							<input
 								type="text"
 								inputmode="decimal"
 								value={fmtNum(investmentMetrics.bondSkew, 2)}
@@ -883,10 +893,10 @@
 									onInvestmentMetricChange();
 								}}
 								disabled={input.simulationMode === 'historical' && !input.historicalMomentTargeting}
-							/></td
-						>
-						<td
-							><input
+							/>
+						</td>
+						<td>
+							<input
 								type="text"
 								inputmode="decimal"
 								value={fmtNum(investmentMetrics.bondKurt, 2)}
@@ -895,23 +905,24 @@
 									onInvestmentMetricChange();
 								}}
 								disabled={input.simulationMode === 'historical' && !input.historicalMomentTargeting}
-							/></td
-						>
-						<td
-							><button
+							/>
+						</td>
+						<td>
+							<button
 								type="button"
 								class="assumptions-reset-cell-btn"
 								onclick={resetBondMetricsToDefault}
 								disabled={input.simulationMode === 'historical' && !input.historicalMomentTargeting}
-								>{m.btn_reset()}</button
-							></td
-						>
+							>
+								{m.btn_reset()}
+							</button>
+						</td>
 					</tr>
 
 					<tr>
 						<td>{m.row_cash()}</td>
-						<td
-							><input
+						<td>
+							<input
 								type="text"
 								inputmode="decimal"
 								value={fmtPercentInputSig3(investmentMetrics.bankMean)}
@@ -923,10 +934,10 @@
 									onInvestmentMetricChange();
 								}}
 								disabled={input.simulationMode === 'historical' && !input.historicalMomentTargeting}
-							/></td
-						>
-						<td
-							><input
+							/>
+						</td>
+						<td>
+							<input
 								type="text"
 								inputmode="decimal"
 								value={fmtPercentInputSig3(investmentMetrics.bankStd)}
@@ -935,8 +946,8 @@
 									onInvestmentMetricChange();
 								}}
 								disabled={input.simulationMode === 'historical' && !input.historicalMomentTargeting}
-							/></td
-						>
+							/>
+						</td>
 						<td
 							title={m.variance_drag_title({
 								value: fmtPercentDisplay(
@@ -944,14 +955,15 @@
 									2
 								)
 							})}
-							>{fmtPercentDisplay(
+						>
+							{fmtPercentDisplay(
 								investmentMetrics.bankMean -
 									(investmentMetrics.bankStd * investmentMetrics.bankStd) / 2,
 								1
-							)}</td
-						>
-						<td
-							><input
+							)}
+						</td>
+						<td>
+							<input
 								type="text"
 								inputmode="decimal"
 								value={fmtNum(investmentMetrics.bankSkew, 2)}
@@ -960,10 +972,10 @@
 									onInvestmentMetricChange();
 								}}
 								disabled={input.simulationMode === 'historical' && !input.historicalMomentTargeting}
-							/></td
-						>
-						<td
-							><input
+							/>
+						</td>
+						<td>
+							<input
 								type="text"
 								inputmode="decimal"
 								value={fmtNum(investmentMetrics.bankKurt, 2)}
@@ -972,22 +984,23 @@
 									onInvestmentMetricChange();
 								}}
 								disabled={input.simulationMode === 'historical' && !input.historicalMomentTargeting}
-							/></td
-						>
-						<td
-							><button
+							/>
+						</td>
+						<td>
+							<button
 								type="button"
 								class="assumptions-reset-cell-btn"
 								onclick={resetBankMetricsToDefault}
 								disabled={input.simulationMode === 'historical' && !input.historicalMomentTargeting}
-								>{m.btn_reset()}</button
-							></td
-						>
+							>
+								{m.btn_reset()}
+							</button>
+						</td>
 					</tr>
 					<tr>
 						<td>{m.row_equity_bond_correlation()}</td>
-						<td
-							><input
+						<td>
+							<input
 								type="text"
 								inputmode="decimal"
 								value={fmtNum(input.equityBondCorrelation, 2)}
@@ -1000,8 +1013,8 @@
 									onInvestmentMetricChange();
 								}}
 								disabled={input.simulationMode === 'historical' && !input.historicalMomentTargeting}
-							/></td
-						>
+							/>
+						</td>
 						<td></td>
 						<td></td>
 						<td></td>
@@ -1021,11 +1034,12 @@
 							title={m.variance_drag_title({
 								value: fmtPercentDisplay((input.returnVariability * input.returnVariability) / 2, 2)
 							})}
-							>{fmtPercentDisplay(
+						>
+							{fmtPercentDisplay(
 								input.meanReturn - (input.returnVariability * input.returnVariability) / 2,
 								1
-							)}</td
-						>
+							)}
+						</td>
 						<td>{fmtNum(portfolioDisplaySkew, 1)}</td>
 						<td>{fmtNum(portfolioDisplayKurt, 1)}</td>
 						<td></td>
@@ -1035,8 +1049,8 @@
 
 					<tr>
 						<td>{m.row_inflation()}</td>
-						<td
-							><input
+						<td>
+							<input
 								type="text"
 								inputmode="decimal"
 								value={fmtPercentInputSig3(input.inflationMean)}
@@ -1045,10 +1059,10 @@
 									onInflationMetricChange();
 								}}
 								disabled={input.simulationMode === 'historical' && !input.historicalMomentTargeting}
-							/></td
-						>
-						<td
-							><input
+							/>
+						</td>
+						<td>
+							<input
 								type="text"
 								inputmode="decimal"
 								value={fmtPercentInputSig3(input.inflationVariability)}
@@ -1060,8 +1074,8 @@
 									onInflationMetricChange();
 								}}
 								disabled={input.simulationMode === 'historical' && !input.historicalMomentTargeting}
-							/></td
-						>
+							/>
+						</td>
 						<td
 							title={m.variance_drag_title({
 								value: fmtPercentDisplay(
@@ -1069,13 +1083,14 @@
 									2
 								)
 							})}
-							>{fmtPercentDisplay(
+						>
+							{fmtPercentDisplay(
 								input.inflationMean - (input.inflationVariability * input.inflationVariability) / 2,
 								1
-							)}</td
-						>
-						<td
-							><input
+							)}
+						</td>
+						<td>
+							<input
 								type="text"
 								inputmode="decimal"
 								value={fmtNum(input.inflationSkewness, 2)}
@@ -1084,10 +1099,10 @@
 									onInflationMetricChange();
 								}}
 								disabled={input.simulationMode === 'historical' && !input.historicalMomentTargeting}
-							/></td
-						>
-						<td
-							><input
+							/>
+						</td>
+						<td>
+							<input
 								type="text"
 								inputmode="decimal"
 								value={fmtNum(input.inflationKurtosis, 2)}
@@ -1099,23 +1114,24 @@
 									onInflationMetricChange();
 								}}
 								disabled={input.simulationMode === 'historical' && !input.historicalMomentTargeting}
-							/></td
-						>
-						<td
-							><button
+							/>
+						</td>
+						<td>
+							<button
 								type="button"
 								class="assumptions-reset-cell-btn"
 								onclick={resetInflationToDefault}
 								disabled={input.simulationMode === 'historical' && !input.historicalMomentTargeting}
-								>{m.btn_reset()}</button
-							></td
-						>
+							>
+								{m.btn_reset()}
+							</button>
+						</td>
 					</tr>
 
 					<tr>
 						<td>{m.row_annual_fees()}</td>
-						<td
-							><input
+						<td>
+							<input
 								type="text"
 								inputmode="decimal"
 								value={fmtPercentDisplay(input.annualFeePercent, 2)}
@@ -1127,23 +1143,23 @@
 									);
 									onSimulationSettingsChange();
 								}}
-							/></td
-						>
+							/>
+						</td>
 						<td></td>
 						<td></td>
 						<td></td>
 						<td></td>
-						<td
-							><button type="button" class="assumptions-reset-cell-btn" onclick={resetDragToDefault}
-								>{m.btn_reset()}</button
-							></td
-						>
+						<td>
+							<button type="button" class="assumptions-reset-cell-btn" onclick={resetDragToDefault}>
+								{m.btn_reset()}
+							</button>
+						</td>
 					</tr>
 
 					<tr>
 						<td title={m.row_tax_drag_title()}>{m.row_tax_drag()}</td>
-						<td
-							><input
+						<td>
+							<input
 								type="text"
 								inputmode="decimal"
 								value={fmtPercentDisplay(input.taxOnGainsPercent, 2)}
@@ -1155,8 +1171,8 @@
 									);
 									onSimulationSettingsChange();
 								}}
-							/></td
-						>
+							/>
+						</td>
 						<td></td>
 						<td></td>
 						<td></td>
@@ -1196,11 +1212,12 @@
 							title={m.variance_drag_title({
 								value: fmtPercentDisplay((realReturnStdEstimate * realReturnStdEstimate) / 2, 2)
 							})}
-							>{fmtPercentDisplay(
+						>
+							{fmtPercentDisplay(
 								realReturnEstimate - (realReturnStdEstimate * realReturnStdEstimate) / 2,
 								1
-							)}</td
-						>
+							)}
+						</td>
 						<td>{fmtNum(realReturnSkewEstimate, 1)}</td>
 						<td>{fmtNum(realReturnKurtEstimate, 1)}</td>
 						<td></td>

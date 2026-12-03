@@ -128,16 +128,16 @@
 				{#if sustainableSpending != null}
 					<table class="stat-table stat-table-dense mono-value">
 						<tbody>
-							<tr
-								><th scope="row">{m.diag_row_sustainable_spending()}</th><td>
+							<tr>
+								<th scope="row">{m.diag_row_sustainable_spending()}</th><td>
 									{sustainableIsCapped ? '≥ ' : ''}{fmtCompactCurrency(sustainableSpending)}
-								</td></tr
-							>
-							<tr
-								><th scope="row">{m.diag_row_versus_planned()}</th><td>
+								</td>
+							</tr>
+							<tr>
+								<th scope="row">{m.diag_row_versus_planned()}</th><td>
 									{sustainableIsCapped ? '≥ ' : ''}{percentFormatter.format(sustainableMultiplier)}
-								</td></tr
-							>
+								</td>
+							</tr>
 						</tbody>
 					</table>
 					<p>
@@ -156,21 +156,21 @@
 				<h4>{m.diag_h_rule_of_thumb()}</h4>
 				<table class="stat-table stat-table-dense mono-value">
 					<tbody>
-						<tr
-							><th scope="row">{withdrawalRuleLabel}</th><td
-								>{fmtCompactCurrency(stats.fiTargetSWR)}</td
-							></tr
-						>
-						<tr
-							><th scope="row">{m.diag_row_chance_of_reaching()}</th><td
-								>{fmtWholePercent(stats.fiProbabilitySWR)}</td
-							></tr
-						>
-						<tr
-							><th scope="row">{m.diag_row_simulation_target()}</th><td
-								>{fmtCompactCurrency(stats.fiTargetP95)}</td
-							></tr
-						>
+						<tr>
+							<th scope="row">{withdrawalRuleLabel}</th><td>
+								{fmtCompactCurrency(stats.fiTargetSWR)}
+							</td>
+						</tr>
+						<tr>
+							<th scope="row">{m.diag_row_chance_of_reaching()}</th><td>
+								{fmtWholePercent(stats.fiProbabilitySWR)}
+							</td>
+						</tr>
+						<tr>
+							<th scope="row">{m.diag_row_simulation_target()}</th><td>
+								{fmtCompactCurrency(stats.fiTargetP95)}
+							</td>
+						</tr>
 					</tbody>
 				</table>
 				<p>{m.diag_rule_note({ rule: withdrawalRuleLabel })}</p>
@@ -182,13 +182,13 @@
 					<table class="stat-table stat-table-dense mono-value">
 						<tbody>
 							{#each sequenceBuckets as bucket, index (bucket.bucketLabel)}
-								<tr
-									><th scope="row">{bucketLabel(index, sequenceBuckets.length)}</th><td
-										>{m.diag_ruin_suffix({
+								<tr>
+									<th scope="row">{bucketLabel(index, sequenceBuckets.length)}</th><td>
+										{m.diag_ruin_suffix({
 											percent: fmtWholePercent(bucket.ruinProbability)
-										})}</td
-									></tr
-								>
+										})}
+									</td>
+								</tr>
 							{/each}
 						</tbody>
 					</table>
