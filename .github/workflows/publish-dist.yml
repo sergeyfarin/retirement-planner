@@ -45,6 +45,9 @@ jobs:
         with:
           shared-key: 'ressim-benchmark-cache'
           workspaces: rust-engine -> target
+          # Pull requests restore the default branch's copy but don't save their own:
+          # a pull request's cache can be restored by that pull request alone.
+          save-if: ${{ github.event_name != 'pull_request' }}
 
       - name: Build wasm package
         run: wasm-pack build --target web
