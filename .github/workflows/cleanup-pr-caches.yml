@@ -6,8 +6,14 @@ name: Clean up PR caches
 # 10 GB cache quota, pushing out the default branch's caches, until GitHub
 # evicts them after 7 days without use. Delete them as soon as it closes,
 # merged or not.
+#
+# pull_request_target, not pull_request: a fork's pull request gets a read-only
+# token under pull_request, yet its refs/pull/N/merge caches are stored in this
+# repository. pull_request_target runs this file from the base branch with this
+# repository's token. Keep it that way: never check out or run the pull
+# request's code here, and pass its fields to the script only through env.
 on:
-  pull_request:
+  pull_request_target:
     types: [closed]
 
 permissions:
@@ -16,8 +22,6 @@ permissions:
 jobs:
   delete-caches:
     name: Delete the closed pull request's caches
-    # A fork's pull request gets a read-only token; its branch caches live in the fork.
-    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -28,15 +32,18 @@ jobs:
           PR_REF: refs/pull/${{ github.event.pull_request.number }}/merge
           BRANCH_REF: refs/heads/${{ github.event.pull_request.head.ref }}
           DEFAULT_REF: refs/heads/${{ github.event.repository.default_branch }}
+          SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
         run: |
           refs=("$PR_REF")
-          # Never touch the default branch's caches, even for a pull request opened from it.
-          if [ "$BRANCH_REF" != "$DEFAULT_REF" ]; then refs+=("$BRANCH_REF"); fi
+          # A fork's head branch lives in the fork, so a branch of the same name here is
+          # unrelated. Never touch the default branch's caches either, even for a pull
+          # request opened from it.
+          if [ "$SAME_REPO" = true ] && [ "$BRANCH_REF" != "$DEFAULT_REF" ]; then refs+=("$BRANCH_REF"); fi
           for ref in "${refs[@]}"; do
             ids=$(gh cache list --ref "$ref" --limit 100 --json id --jq '.[].id')
             count=0
             for id in $ids; do
-              # A pull request Dependabot closes itself runs with a read-only token: warn, don't fail.
+              # A refused deletion should not fail the pull request's close: warn instead.
               if gh cache delete "$id"; then count=$((count + 1)); else echo "::warning::Could not delete cache $id on $ref"; fi
             done
             echo "$ref: deleted $count cache(s)"
