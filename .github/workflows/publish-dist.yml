@@ -31,8 +31,22 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 24
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
+
+      # pnpm's store is cached by hand rather than with setup-node's `cache: pnpm`, which
+      # always saves in its post-job step: only main saves (after the install below), and
+      # pull requests restore main's copy. A pull request's cache can be restored by that
+      # pull request alone, and one saved after "Clean up PR caches" ran would outlive it.
+      - name: Locate pnpm store
+        id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore pnpm store
+        id: pnpm-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-${{ runner.os }}-
 
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -45,6 +59,9 @@ jobs:
         with:
           shared-key: 'ressim-benchmark-cache'
           workspaces: rust-engine -> target
+          # Only main saves; pull requests and manual runs elsewhere restore main's copy.
+          # A pull request's or branch's cache can be restored by that ref alone.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Build wasm package
         run: wasm-pack build --target web
@@ -52,6 +69,13 @@ jobs:
 
       - name: Install pnpm dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Save pnpm store
+        if: github.ref == 'refs/heads/main' && steps.pnpm-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: ${{ steps.pnpm-cache.outputs.cache-primary-key }}
 
       # Formatting and lint run before the tests: they are seconds rather than minutes, and
       # a failure here says nothing about the engine, so failing fast keeps the signal clear.
