@@ -18,13 +18,14 @@ for active work.
 
 ## Skills
 
-The definitions live in `.claude/skills/`. Codex discovers the same files through
-`.agents/skills`. If a skill is missing from the skill list, read its `SKILL.md`
-directly. Open linked references when they apply to the task.
+The definitions live in `.claude/skills/`. Codex discovers the same files through the
+`.agents/skills` symlink. If Git checked it out as a plain file, or if a skill is missing
+from the skill list, open its `SKILL.md` from the table below. Open linked references
+when they apply to the task.
 
 | Work                                                                      | Skill                                                              |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Dependency upgrades, Dependabot, registry and crate audits                | [update-dependencies](.claude/skills/update-dependencies/SKILL.md) |
+| Dependency upgrades, Dependabot, security alerts, and audits              | [update-dependencies](.claude/skills/update-dependencies/SKILL.md) |
 | Simulation assumptions, numerical results, engine parity, and market data | [retirement-model](.claude/skills/retirement-model/SKILL.md)       |
 | Svelte UI, localization, sharing, charts, and worker interactions         | [planner-ui](.claude/skills/planner-ui/SKILL.md)                   |
 | Choosing and running validation for code, builds, hosting, and skills     | [validate-planner](.claude/skills/validate-planner/SKILL.md)       |

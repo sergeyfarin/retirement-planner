@@ -25,7 +25,7 @@ through every page.
   survey "Dependabot alerts" gh api --paginate "repos/$repo/dependabot/alerts?state=open&per_page=100" \
     --jq '.[] | "\(.security_advisory.severity) \(.dependency.package.ecosystem) \(.dependency.package.name) \(.security_advisory.ghsa_id) patched=\(.security_vulnerability.first_patched_version.identifier // "none")"'
   survey "code scanning" gh api --paginate "repos/$repo/code-scanning/alerts?state=open&per_page=100" \
-    --jq '.[] | "\(.rule.id) \(.most_recent_instance.location.path)"'
+    --jq '.[] | "\(.rule.security_severity_level // "-") \(.rule.id) \(.most_recent_instance.location.path)"'
   if secrets=$(gh api --paginate "repos/$repo/secret-scanning/alerts?state=open&per_page=100" \
       --jq '.[].number'); then
     printf '%s\n' "$secrets" | awk 'NF { count++ } END { print "secret scanning: " count + 0 }'

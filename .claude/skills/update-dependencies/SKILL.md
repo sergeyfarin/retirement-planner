@@ -1,6 +1,6 @@
 ---
 name: update-dependencies
-description: Check or upgrade Retirement Planner's pnpm packages, Rust crates, toolchain pins, and GitHub Actions. Use for Dependabot, registry audits, or maintenance after a dependency bump.
+description: Check security and vulnerability alerts or upgrade Retirement Planner's pnpm packages, Rust crates, toolchain pins, and GitHub Actions. Use for Dependabot, registry audits, or maintenance after a dependency bump.
 ---
 
 # Update dependencies
@@ -36,7 +36,7 @@ canonical `main`. Keep the dependency updates together and review the
 
 ## Verify and report
 
-Run the dependency row in the [validation matrix](../validate-planner/SKILL.md),
+Run the dependency row in the [validation matrix](../validate-planner/SKILL.md#choose-checks),
 including both artifact smokes. When engine dependencies change, name what moved
 and investigate any numerical difference against the base revision. Preserve
 the parity tolerance and expected results while evaluating dependency bumps.

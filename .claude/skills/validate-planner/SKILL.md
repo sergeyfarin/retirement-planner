@@ -7,31 +7,43 @@ description: Select and run Retirement Planner validation for Svelte and worker 
 
 Use [Publish Dist](../../../.github/workflows/publish-dist.yml) and
 [Deploy Pages](../../../.github/workflows/pages.yml) as the CI source of truth. Use
-the Node major in both workflows and the pnpm pin in `package.json`. On a fresh
-checkout, generate the local Rust package before installing JS dependencies.
+the Node major in both workflows and the pnpm pin in `package.json`.
+
+## Build and install
+
+From the repository root, build Wasm before the first pnpm install. Repeat the
+sequence before validating dependency updates, including in an existing checkout.
+pnpm installs `rust-engine/pkg` as a local file dependency, so both the generated
+Wasm and the installed JavaScript bindings need to match the current crates.
 
 ```bash
-pnpm run build:wasm
-pnpm install --frozen-lockfile
+(cd rust-engine && wasm-pack build --target web) &&
+  pnpm install --frozen-lockfile
 ```
+
+## Choose checks
 
 Run the focused checks first, then the relevant gate below. Run commands from the
 repository root. Install Chromium with `pnpm exec playwright install chromium` before
 running browser tests if the matching browser is missing.
 
-| Changed area                | Checks                                                                                                                                                                               |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Prose or skills             | Verify links and commands and run `git diff --check`. Check skill frontmatter, name/folder matches, references, and discovery through `.agents/skills`.                              |
-| Svelte or TypeScript        | `pnpm run lint`, `pnpm run check`, and `pnpm exec vitest run --project server <test-path>` or `pnpm exec vitest run --project client <test-path>` for the affected behavior.         |
-| Simulation or Wasm boundary | `pnpm run test:engines` and `cargo test --locked --manifest-path rust-engine/Cargo.toml`. See [retirement-model](../retirement-model/SKILL.md) for focused targets.                  |
-| Historical data or analysis | `pnpm run test:blocklength` for block-length logic. For changed data or preprocessing, check the regenerated output and exercise the affected region in the browser.                 |
-| Hosting or CI               | `node --test scripts/check-pages-deployment.test.mjs` for the Pages gate and the affected production hosting builds below.                                                           |
-| Dependency updates          | Frozen install, lint, type check, both Vitest projects (`pnpm exec vitest run`), locked native Rust suite, Pages gate test, block-length tests, and both production artifact smokes. |
+| Changed area                | Checks                                                                                                                                                                                                                                  |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Prose or skills             | Verify links and commands and run `git diff --check`. Check skill frontmatter, name/folder matches, references, and discovery through `.agents/skills`.                                                                                 |
+| Svelte or TypeScript        | `pnpm run lint`, `pnpm run check`, and `pnpm exec vitest run --project server <test-path>` or `pnpm exec vitest run --project client <test-path>` for the affected behavior.                                                            |
+| Simulation or Wasm boundary | `pnpm run test:engines` and `cargo test --locked --manifest-path rust-engine/Cargo.toml`. See [retirement-model](../retirement-model/SKILL.md) for focused targets.                                                                     |
+| Historical data or analysis | `pnpm run test:blocklength` for block-length logic. For changed data or preprocessing, check the regenerated output and exercise the affected region in the browser.                                                                    |
+| Hosting or CI               | `node --test scripts/check-pages-deployment.test.mjs` for the Pages gate and the affected production hosting builds below.                                                                                                              |
+| Dependency updates          | [Build Wasm and install](#build-and-install) first. Then run lint, type check, both Vitest projects (`pnpm exec vitest run`), the locked native Rust suite, the Pages gate and block-length tests, and both production artifact smokes. |
 
 `pnpm run test:engines` rebuilds Wasm and runs the Vitest `server` project, including
 engine parity. The `client` project adds browser tests. If a failure looks unrelated
 to the change, compare with the base revision using existing logs or a separate
 checkout. Report failures and any checks you could not run.
+
+For Rust dependency updates, also run
+`cargo clippy --locked --all-targets --manifest-path rust-engine/Cargo.toml` and
+report warnings introduced by the upgrade.
 
 ## Production artifacts
 
