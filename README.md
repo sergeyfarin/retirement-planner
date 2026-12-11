@@ -169,10 +169,13 @@ All Svelte components use **Svelte 5 runes** (`$props`, `$effect`, `$state`, `$d
 | **EUR**   | 60% [DAX](https://stooq.com/q/d/?s=%5Edax) + 40% [CAC](https://stooq.com/q/d/?s=%5Ecac), with a 3% estimated CAC dividend                   | Synthetic German 10Y total return from [`IRLTLT01DEM156N`](https://fred.stlouisfed.org/series/IRLTLT01DEM156N), duration 7y | Euro-area 3m rate stitched with German pre-euro                         |
 | **WORLD** | 55% US + 15% EUR + 5% UK + 15% Japan (`^NKX`) + 10% Asia/EM (`^HSI`, backfilled with Nikkei). Every foreign equity leg is converted to USD. | Weighted US/UK/German 10Y bond returns                                                                                      | Average of US/UK/EUR cash rates                                         |
 
-Regional CPI comes from FRED: [`CPIAUCSL`](https://fred.stlouisfed.org/series/CPIAUCSL)
-for USD/WORLD, [`GBRCPIALLMINMEI`](https://fred.stlouisfed.org/series/GBRCPIALLMINMEI)
-for GBP, and euro-area [`CP0000EZ19M086NEST`](https://fred.stlouisfed.org/series/CP0000EZ19M086NEST)
-stitched to German [`DEUCPIALLMINMEI`](https://fred.stlouisfed.org/series/DEUCPIALLMINMEI)
+USD and WORLD use US CPI [`CPIAUCSL`](https://fred.stlouisfed.org/series/CPIAUCSL).
+GBP uses [`GBRCPIALLMINMEI`](https://fred.stlouisfed.org/series/GBRCPIALLMINMEI) through
+March 2025, followed by [ONS CPI series D7BT](https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7bt/mm23).
+The import scales the ONS levels to the common March observation so April 2025 inflation
+uses the ONS month-to-month change. EUR uses euro-area
+[`CP0000EZ19M086NEST`](https://fred.stlouisfed.org/series/CP0000EZ19M086NEST) stitched
+to German [`DEUCPIALLMINMEI`](https://fred.stlouisfed.org/series/DEUCPIALLMINMEI)
 before 1997. World equity FX conversion uses monthly FRED series
 [`EXUSUK`](https://fred.stlouisfed.org/series/EXUSUK),
 [`EXGEUS`](https://fred.stlouisfed.org/series/EXGEUS),
@@ -181,6 +184,18 @@ before 1997. World equity FX conversion uses monthly FRED series
 [`EXHKUS`](https://fred.stlouisfed.org/series/EXHKUS). Constant approximations to the
 prevailing Bretton Woods parities fill the pre-1971 GBP and German-mark FX history; they
 should not be read as a reconstruction of every historical parity adjustment.
+
+The shipped equity history starts before the official launch of several component
+indices. Pre-launch observations are historical proxies. The GBP series starts in 1960,
+the FTSE 100 launched in 1984, and the DAX and CAC 40 launched in 1988.
+[FTSE Russell](https://www.lseg.com/en/ftse-russell/indices/ftse100),
+[Deutsche Börse](https://live.deutsche-boerse.com/en/know-how/about/geschichte-der-frankfurter-wertpapierboerse/facts-from-30-years-of-dax),
+[Euronext](https://live.euronext.com/en/news/cac-40-index).
+
+The importer redistributes equity blend weights among the components with data in each
+month. WORLD bond and cash returns blend local-rate proxies without currency conversion
+or explicit currency-hedging costs. WORLD inflation in unadjusted Historical mode
+measures US purchasing power.
 
 ### 3.1.1 Synthetic Dividend Adjustment
 
@@ -458,12 +473,10 @@ residual is visible for the selected portfolio and region rather than hidden in 
 
 ### 4.4.1 "Use 2025–2026 yields" — Embedded Current-Conditions Assumptions
 
-Historical averages are a poor forecast of _bond_ returns: much of the 1960–2026 bond
-return came from yields falling from double digits, which cannot repeat from the embedded
-2025–2026 level. The **Use 2025–2026 yields** preset therefore rebuilds return means
-institutional capital-market assumptions do, from the latest observed yields shipped in
-the dataset (`currentConditions`, sourced from the `bond_yield_pct` / `cash_rate_pct`
-columns):
+The historical bond averages include price gains from falling yields. The **Use
+2025–2026 yields** preset estimates return means from the latest month with both a
+bond yield and a cash rate in the embedded data (`currentConditions`, from
+`bond_yield_pct` and `cash_rate_pct`). The yields are proxies for forward returns.
 
 | Asset  | Forward mean                                                                  |
 | ------ | ----------------------------------------------------------------------------- |
@@ -471,10 +484,10 @@ columns):
 | Bonds  | current long yield                                                            |
 | Equity | current long yield + historical equity risk premium (equity mean − bond mean) |
 
-**Only the means change.** Volatility, skewness, kurtosis and the bootstrap's real
-historical sequencing are retained — the shape of the distribution is the part history
-estimates well. The preset runs in Historical-with-Adjustments mode, so the moment
-targeting of §4.4 shifts the sampled historical series onto these targets.
+The preset uses historical volatility, skewness and kurtosis inputs. It runs in
+Historical with Adjustments. The moment targeting in §4.4 rescales historical monthly
+returns toward those inputs. The historical equity premium is a sample estimate and
+the annualized results can vary with return persistence and block length.
 
 Using the latest observations in the shipped dataset (currently 2026-01; these are not live quotes):
 
@@ -624,7 +637,13 @@ Where:
 - Growth regime: $\mu_{growth} = \mu_{inf} - \pi_C \cdot \text{spread}$
 - Crisis regime: $\mu_{crisis} = \mu_{inf} + \pi_G \cdot \text{spread}$
 - Default `inflationCrisisSpread` = 1.5%
-- The spread is capped at 80% of maximum variance-preserving spread
+- The probabilities are the stationary weights of the monthly chain that selects the
+  inflation regime. For monthly historical returns with adjustments, the engine
+  estimates that chain from the return series. The weighted average of the two
+  regime means equals the configured inflation mean before the monthly draw and clamp.
+- The spread cap limits the contribution from differences between regime means. The
+  configured volatility still drives each regime's monthly draw. Realized annual
+  inflation volatility also reflects how long the simulated regimes persist.
 
 All output balances are in **real (today's purchasing power) terms**.
 
@@ -917,7 +936,7 @@ reservoir threshold ([#13](https://github.com/sergeyfarin/retirement-planner/iss
 | Nominal cashflows deflated by each path's **realized** inflation                                                          | Fixed annuities/pensions now erode faster on high-inflation paths, as they should                                                                      | Fixed in main paths 2026-07-21 and exact scenario replays 2026-07-25 (§5.1, §7)                                                                                                                     |
 | Regime block bootstrap is mean-preserving                                                                                 | Simulated returns track the source series (all four regions within ±0.07pp/yr)                                                                         | Fixed 2026-07-21 (§4.3 Mode A); guarded by a regression test                                                                                                                                        |
 | Parametric pool is moment-targeted before reuse                                                                           | Requested mean/std no longer inherit a fixed seed-dependent error from one 120-draw pool                                                               | Fixed 2026-07-26 (§4.3 Mode C); guarded in both engines                                                                                                                                             |
-| Joint (return, CPI) bootstrap in Historical mode; parametric i.i.d. inflation only in Parametric / moment-targeting modes | Correlation and persistence now preserved where it matters                                                                                             | Fixed 2026-07-21 (§5.3); GBP CPI ends 2025-03 so its monthly series stops there                                                                                                                     |
+| Joint (return, CPI) bootstrap in Historical mode and modeled inflation in Parametric and Historical with Adjustments mode | Preserves paired return and inflation observations and short-run CPI persistence                                                                       | The shipped monthly series reaches January 2026 in all four regions (§5.3).                                                                                                                         |
 | Kurtosis blending includes the 4th-moment cross terms                                                                     | Exact for jointly normal or independent components; normal-theory approximation when correlation meets non-normal marginals                            | Fixed 2026-07-21 (§6.2, TODO 0.5); the third moment still omits its cross terms                                                                                                                     |
 | `guardrails` spent all income when income ≥ planned spending                                                              | Surplus pension was consumed rather than invested, unlike `fixed` and `percentOfPortfolio`                                                             | Fixed 2026-08-06 — TODO 0.28                                                                                                                                                                        |
 | Guardrail multiplier bounds are derived from the total-spending floor/ceiling                                             | Income does not narrow the stated [0.6, 1.4] total-spending band when portfolio withdrawals are needed                                                 | Fixed 2026-09-23 — TODO 0.27                                                                                                                                                                        |
@@ -993,7 +1012,7 @@ an open limitation tracked as TODO 0.25.
 ### Data Pipeline
 
 ```bash
-# Full refresh: re-fetches prices, yields and CPI from Stooq/FRED
+# Full refresh: fetches prices, yields and CPI from Stooq, FRED and ONS
 node scripts/import-retirement-market-data.mjs
 
 # Refresh only the derived rate columns (cpi_index, bond_yield_pct), leaving the
@@ -1097,7 +1116,7 @@ license text and the notice shown in the app itself.
 
 ### Third-party data
 
-Market and price-index data is fetched from public sources (Stooq, FRED) by the scripts
+Market and price-index data is fetched from public sources (Stooq, FRED and ONS) by the scripts
 in `scripts/` and is subject to those providers' own terms. The derived series committed
 under `data/retirement/raw/` and `static/assets/` are transformations of that data,
 included for reproducibility.

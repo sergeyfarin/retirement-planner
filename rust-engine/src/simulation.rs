@@ -342,7 +342,9 @@ pub fn run_monte_carlo_simulation(
     let mut annual_real_returns_by_sim = Vec::with_capacity(sim_count);
     let mut success_count = 0;
 
-    let growth_prob = crate::engine::get_growth_stationary_probability(stay_growth, stay_crisis);
+    // This chain selects the inflation regime, including when history calibrates it.
+    let growth_prob =
+        crate::engine::get_growth_stationary_probability(monthly_markov.0, monthly_markov.1);
     let crisis_prob = 1.0 - growth_prob;
     // Floored at 0 for the same reason the block length is floored at 1: the input handler
     // clamps it, restored share links do not, and a negative spread would put the crisis

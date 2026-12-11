@@ -341,14 +341,12 @@ export function getHistoricalInvestmentMetrics(
  * institutional capital-market assumptions:
  *
  * - **Cash** → the current short rate.
- * - **Bonds** → the current long yield. Starting yield is by far the best predictor of a
- *   bond portfolio's forward return; a 65-year average return is not, because much of it
- *   came from a one-off decline in yields that cannot repeat from today's level.
+ * - **Bonds** → the observed long yield as a forward-return proxy. The historical bond
+ *   return also includes capital gains and losses from changing yields.
  * - **Equity** → current long yield + the *historical* equity risk premium (equity
  *   arithmetic mean − bond arithmetic mean), i.e. a standard build-up.
  *
- * Only the means move. Volatility, skewness and kurtosis stay at their historical values
- * — the shape of the distribution is the part history estimates well.
+ * The preset uses historical volatility, skewness and kurtosis inputs.
  */
 export function buildCurrentConditionsMetrics(
 	historicalMarketData: HistoricalMarketDataset | null,

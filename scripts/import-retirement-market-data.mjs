@@ -258,7 +258,10 @@ function toCsv(regionCode, sourceLines, rows) {
 // WORLD returns are USD-converted, so US CPI is the correct deflator for them.
 const CPI_SOURCES = {
 	USD: { primary: 'CPIAUCSL', label: 'US CPI-U (CPIAUCSL, FRED)' },
-	GBP: { primary: 'GBRCPIALLMINMEI', label: 'UK CPI (GBRCPIALLMINMEI, FRED)' },
+	GBP: {
+		primary: 'GBRCPIALLMINMEI',
+		label: 'UK CPI (GBRCPIALLMINMEI, FRED) through 2025-03, extended with ONS D7BT'
+	},
 	// Euro-area HICP only starts 1996-12; stitch German CPI before that.
 	EUR: {
 		primary: 'CP0000EZ19M086NEST',
@@ -271,8 +274,51 @@ const CPI_SOURCES = {
 	}
 };
 
-// Long-bond yield level per region. The starting yield is the single best predictor of
-// a bond portfolio's forward return, so it anchors the "current conditions" preset.
+const UK_CPI_SPLICE_MONTH = '2025-03';
+const UK_CPI_ONS_URL =
+	'https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7bt/mm23/data';
+const ONS_MONTHS = [
+	'JAN',
+	'FEB',
+	'MAR',
+	'APR',
+	'MAY',
+	'JUN',
+	'JUL',
+	'AUG',
+	'SEP',
+	'OCT',
+	'NOV',
+	'DEC'
+];
+
+async function extendUkCpi(fredCpi) {
+	const response = await fetch(UK_CPI_ONS_URL);
+	if (!response.ok) throw new Error(`Failed to fetch UK CPI from ONS: ${response.status}`);
+	const data = await response.json();
+	const onsCpi = new Map();
+	for (const observation of data.months) {
+		const [year, abbreviation] = observation.date.split(' ');
+		const month = ONS_MONTHS.indexOf(abbreviation) + 1;
+		const value = Number(observation.value);
+		if (/^\d{4}$/.test(year) && month > 0 && value > 0 && Number.isFinite(value)) {
+			onsCpi.set(`${year}-${String(month).padStart(2, '0')}`, value);
+		}
+	}
+	const fredAnchor = fredCpi.get(UK_CPI_SPLICE_MONTH);
+	const onsAnchor = onsCpi.get(UK_CPI_SPLICE_MONTH);
+	if (!(fredAnchor > 0 && onsAnchor > 0)) {
+		throw new Error(`Missing UK CPI overlap in ${UK_CPI_SPLICE_MONTH}`);
+	}
+	if (!onsCpi.has('2025-04')) throw new Error('ONS D7BT did not continue the UK CPI series');
+	const extended = new Map([...fredCpi].filter(([month]) => month <= UK_CPI_SPLICE_MONTH));
+	for (const [month, value] of onsCpi) {
+		if (month > UK_CPI_SPLICE_MONTH) extended.set(month, fredAnchor * (value / onsAnchor));
+	}
+	return extended;
+}
+
+// The "current conditions" preset uses the long-bond yield as a forward-return proxy.
 // WORLD uses the same 50/20/30 US/UK/DE weighting as its bond return blend.
 const BOND_YIELD_SOURCES = {
 	USD: { series: [{ id: 'GS10', weight: 1 }], label: 'US 10Y (GS10, FRED)' },
@@ -320,6 +366,7 @@ async function fetchRegionCpi(regionCode) {
 	const config = CPI_SOURCES[regionCode];
 	if (!config) return { series: new Map(), label: 'none' };
 	const primary = await fetchFredSeries(config.primary);
+	if (regionCode === 'GBP') return { series: await extendUkCpi(primary), label: config.label };
 	if (!config.fallback) return { series: primary, label: config.label };
 	const fallback = await fetchFredSeries(config.fallback);
 	// Rescale the fallback onto the primary's level at the first overlapping month so
