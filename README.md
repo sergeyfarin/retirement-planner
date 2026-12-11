@@ -966,8 +966,8 @@ reservoir threshold ([#13](https://github.com/sergeyfarin/retirement-planner/iss
   pnpm install --frozen-lockfile
 ```
 
-pnpm installs the generated `rust-engine/pkg` directory as a local dependency.
-After setup, use the usual development commands:
+pnpm links to the generated `rust-engine/pkg` directory. After setup, the
+development and production builds rebuild the linked Wasm package in place.
 
 ```bash
 pnpm run dev          # Builds WASM + starts dev server

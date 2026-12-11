@@ -13,8 +13,8 @@ the Node major in both workflows and the pnpm pin in `package.json`.
 
 From the repository root, build Wasm before the first pnpm install. Repeat the
 sequence before validating dependency updates, including in an existing checkout.
-pnpm installs `rust-engine/pkg` as a local file dependency, so both the generated
-Wasm and the installed JavaScript bindings need to match the current crates.
+pnpm links directly to `rust-engine/pkg`. After Rust source changes, the normal
+`pnpm run dev` and `pnpm run build` commands rebuild the linked package in place.
 
 ```bash
 (cd rust-engine && wasm-pack build --target web) &&
@@ -36,10 +36,11 @@ running browser tests if the matching browser is missing.
 | Hosting or CI               | `node --test scripts/check-pages-deployment.test.mjs` for the Pages gate and the affected production hosting builds below.                                                                                                              |
 | Dependency updates          | [Build Wasm and install](#build-and-install) first. Then run lint, type check, both Vitest projects (`pnpm exec vitest run`), the locked native Rust suite, the Pages gate and block-length tests, and both production artifact smokes. |
 
-`pnpm run test:engines` rebuilds Wasm and runs the Vitest `server` project, including
-engine parity. The `client` project adds browser tests. If a failure looks unrelated
-to the change, compare with the base revision using existing logs or a separate
-checkout. Report failures and any checks you could not run.
+`pnpm run test:engines` rebuilds Wasm and runs the Vitest `server` project. The parity
+suite reads the binary directly from `rust-engine/pkg`. The `client` project adds
+browser tests. If a failure looks unrelated to the change, compare with the base
+revision using existing logs or a separate checkout. Report failures and any
+checks you could not run.
 
 For Rust dependency updates, also run
 `cargo clippy --locked --all-targets --manifest-path rust-engine/Cargo.toml` and
@@ -54,10 +55,11 @@ pnpm run build && node .claude/skills/update-dependencies/smoke-build.mjs
 pnpm run build:root && RETIREMENT_HOSTING=root node .claude/skills/update-dependencies/smoke-build.mjs
 ```
 
-The smoke serves the actual adapter output at `/retirement/` or `/`. It requires
-applied styles, a successful startup and a new Calculate run, and a rendered forecast.
-It checks for map-tile hosts in the artifact and observes page errors, browser and
-worker requests, WebSockets, and cookies in Chromium.
+The smoke serves the actual adapter output at `/retirement/` or `/`. It verifies
+that the artifact contains the freshly generated engine binary, then requires applied
+styles, a successful startup and a new Calculate run, and a rendered forecast. It
+checks for map-tile hosts in the artifact and observes page errors, browser and worker
+requests, WebSockets, and cookies in Chromium.
 
 Live verification requires a deployed commit and is separate from local artifact
 checks. [Hosting and deployment](../../../README.md#hosting-and-deployment) documents

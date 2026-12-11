@@ -17,7 +17,7 @@
  *   pnpm run build:root && RETIREMENT_HOSTING=root node .claude/skills/update-dependencies/smoke-build.mjs
  *
  * Checks, in order:
- * 1. No file in `build/` names a map-tile host (README §1). A file that cannot be read fails.
+ * 1. `build/` contains the generated Wasm engine and no file names a map-tile host (README §1).
  * 2. The page loads under the hosting base path with styles applied.
  * 3. The automatic startup run finishes. Then the simulation count is changed, Calculate is
  *    clicked, and the status must report results for the new count. That count is set only
@@ -85,12 +85,17 @@ const server = createServer(async (req, res) => {
 
 let browser;
 try {
+	const engineWasm = await readFile('rust-engine/pkg/rust_engine_bg.wasm');
+	let foundEngineWasm = false;
 	let scanned = 0;
 	for await (const file of walk(buildDir)) {
-		if (tileHosts.test(await readFile(file, 'latin1'))) failures.push(`map-tile host in ${file}`);
+		const contents = await readFile(file);
+		if (tileHosts.test(contents.toString('latin1'))) failures.push(`map-tile host in ${file}`);
+		if (extname(file) === '.wasm' && contents.equals(engineWasm)) foundEngineWasm = true;
 		scanned++;
 	}
 	if (!scanned) throw new Error(`${buildDir} is empty`);
+	if (!foundEngineWasm) throw new Error(`${buildDir} does not contain the generated Wasm engine`);
 
 	await new Promise((ok, fail) => server.once('error', fail).listen(port, 'localhost', ok));
 
