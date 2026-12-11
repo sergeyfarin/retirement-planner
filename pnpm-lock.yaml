@@ -255,8 +255,8 @@ importers:
         specifier: 4.69.2
         version: 4.69.2
       rust-engine:
-        specifier: file:rust-engine/pkg
-        version: file:rust-engine/pkg
+        specifier: link:rust-engine/pkg
+        version: link:rust-engine/pkg
       svelte:
         specifier: 5.59.2
         version: 5.59.2(@typescript-eslint/types@8.74.0)
@@ -2621,9 +2621,6 @@ packages:
     resolution: {integrity: sha512-r11X4mycgV5bGNZO36K8UrfeLvLDTyGDecTXleVN/Knv0R24n5FJrZ4jYsEKrcHX2imo22kkNK+nKW5VpFjIGA==}
     engines: {node: '>=18.0.0', npm: '>=8.0.0'}
     hasBin: true
-
-  rust-engine@file:rust-engine/pkg:
-    resolution: {directory: rust-engine/pkg, type: directory}
 
   sade@1.8.1:
     resolution: {integrity: sha512-xal3CZX1Xlo/k4ApwCFrHVACi9fBqJ7V+mwhBsuf/1IOKbBy098Fex+Wa/5QMubw09pSZ/u8EY8PWgevJsXp1A==}
@@ -5282,8 +5279,6 @@ snapshots:
       '@rollup/rollup-win32-x64-gnu': 4.69.2
       '@rollup/rollup-win32-x64-msvc': 4.69.2
       fsevents: 2.3.3
-
-  rust-engine@file:rust-engine/pkg: {}
 
   sade@1.8.1:
     dependencies:

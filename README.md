@@ -957,12 +957,19 @@ reservoir threshold ([#13](https://github.com/sergeyfarin/retirement-planner/iss
 
 ### Prerequisites
 
-- **Node.js** ≥ 20
+- **Node.js 24**, matching CI
 - **Rust** toolchain (install via [rustup](https://rustup.rs/))
 - **wasm-pack** (`curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh`)
 
 ```bash
-pnpm install
+(cd rust-engine && wasm-pack build --target web) &&
+  pnpm install --frozen-lockfile
+```
+
+pnpm links to the generated `rust-engine/pkg` directory. After setup, the
+development and production builds rebuild the linked Wasm package in place.
+
+```bash
 pnpm run dev          # Builds WASM + starts dev server
 pnpm run build        # Production build (WASM + Vite + publint)
 pnpm run build:wasm   # Rebuild WASM module only
