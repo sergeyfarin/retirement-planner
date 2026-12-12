@@ -57,10 +57,9 @@ function syntheticMonthlyDividend(regionCode, dateStr) {
 // downstream 12-month aggregation window (different start dates across regions
 // are fine; holes are not).
 function assertContiguousMonths(rows, regionCode) {
-	const sorted = [...rows].sort((a, b) => a.date.localeCompare(b.date));
-	for (let index = 1; index < sorted.length; index++) {
-		const prev = sorted[index - 1].date;
-		const curr = sorted[index].date;
+	for (let index = 1; index < rows.length; index++) {
+		const prev = rows[index - 1].date;
+		const curr = rows[index].date;
 		const prevYear = Number(prev.slice(0, 4));
 		const prevMonth = Number(prev.slice(5, 7));
 		const expected =
@@ -101,7 +100,8 @@ function parseRawCsv(filePath) {
 			const date = parts[dateIndex]?.trim();
 			const equityClose = Number(parts[equityIndex]);
 			const bondClose = Number(parts[bondIndex]);
-			const cashRatePct = Number(parts[cashIndex]);
+			const rawCash = parts[cashIndex]?.trim();
+			const cashRatePct = rawCash ? Number(rawCash) : NaN;
 			const rawCpi = cpiIndex >= 0 ? parts[cpiIndex]?.trim() : '';
 			const cpiLevel = rawCpi ? Number(rawCpi) : NaN;
 			const rawYield = yieldIndex >= 0 ? parts[yieldIndex]?.trim() : '';
@@ -175,11 +175,10 @@ function monthlyCashReturn(cashRatePct) {
 }
 
 function buildMonthlyReturnRows(rows, regionCode) {
-	const sorted = [...rows].sort((a, b) => a.date.localeCompare(b.date));
 	const monthly = [];
-	for (let index = 1; index < sorted.length; index++) {
-		const prev = sorted[index - 1];
-		const curr = sorted[index];
+	for (let index = 1; index < rows.length; index++) {
+		const prev = rows[index - 1];
+		const curr = rows[index];
 		const priceReturn = monthlyReturnFromCloses(prev.equityClose, curr.equityClose);
 		const bond = monthlyReturnFromCloses(prev.bondClose, curr.bondClose);
 		const cash = monthlyCashReturn(curr.cashRatePct);
@@ -280,30 +279,16 @@ function aggregateAnnualSeries(monthlyRows) {
 	return annual;
 }
 
-// Latest observed yield levels, used by the "current conditions" preset. Starting yield
-// is a far better predictor of forward bond/cash returns than a multi-decade average,
-// which is standard capital-market-assumption practice.
+// The preset displays one date for both rates, so use the latest common observation.
 function latestYieldConditions(rows) {
-	let bondYieldPct = null;
-	let cashRatePct = null;
-	let asOf = null;
-	for (let index = rows.length - 1; index >= 0; index--) {
-		const row = rows[index];
-		if (bondYieldPct == null && Number.isFinite(row.bondYieldPct)) {
-			bondYieldPct = row.bondYieldPct;
-			asOf = asOf ?? row.date;
-		}
-		if (cashRatePct == null && Number.isFinite(row.cashRatePct)) {
-			cashRatePct = row.cashRatePct;
-			asOf = asOf ?? row.date;
-		}
-		if (bondYieldPct != null && cashRatePct != null) break;
-	}
-	if (bondYieldPct == null || cashRatePct == null) return null;
+	const row = rows.findLast(
+		(row) => Number.isFinite(row.bondYieldPct) && Number.isFinite(row.cashRatePct)
+	);
+	if (!row) return null;
 	return {
-		asOf,
-		bondYield: roundValue(bondYieldPct / 100),
-		cashRate: roundValue(cashRatePct / 100)
+		asOf: row.date,
+		bondYield: roundValue(row.bondYieldPct / 100),
+		cashRate: roundValue(row.cashRatePct / 100)
 	};
 }
 
@@ -368,7 +353,7 @@ function main() {
 
 	for (const [code, config] of Object.entries(REGIONS)) {
 		const filePath = path.join(RAW_DIR, config.file);
-		const rows = parseRawCsv(filePath);
+		const rows = parseRawCsv(filePath).sort((a, b) => a.date.localeCompare(b.date));
 		assertContiguousMonths(rows, code);
 		fillShortCpiGaps(rows, code);
 		const monthlyRows = buildMonthlyReturnRows(rows, code);

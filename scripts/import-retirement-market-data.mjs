@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -110,23 +110,35 @@ function monthlyReturnsFromCloseMap(closeMap) {
 	return out;
 }
 
-function convertLocalReturnsToUsd(localReturns, usdPerLocalCurrency, fallbackUsdPerLocal) {
-	const converted = new Map();
-	for (const [month, localReturn] of localReturns.entries()) {
-		const previousMonth = getPrevMonth(month);
-		const previousFx = usdPerLocalCurrency.get(previousMonth) ?? fallbackUsdPerLocal(previousMonth);
-		const currentFx = usdPerLocalCurrency.get(month) ?? fallbackUsdPerLocal(month);
-		if (
-			!Number.isFinite(previousFx) ||
-			!Number.isFinite(currentFx) ||
-			previousFx <= 0 ||
-			currentFx <= 0
-		) {
-			throw new Error(`Missing USD conversion rate around ${month}`);
+function invertFxRates(rates) {
+	return new Map([...rates].map(([month, value]) => [month, 1 / value]));
+}
+
+function convertLocalReturnsToUsd(
+	localReturns,
+	usdPerLocalCurrency,
+	{ series, firstObservation, historicalRate }
+) {
+	const lastFxMonth = [...usdPerLocalCurrency.keys()].sort().at(-1);
+	if (!lastFxMonth) throw new Error(`No World FX observations (FRED ${series})`);
+
+	const rateAt = (month) => {
+		const rate =
+			usdPerLocalCurrency.get(month) ?? (month < firstObservation ? historicalRate(month) : NaN);
+		if (!Number.isFinite(rate) || rate <= 0) {
+			throw new Error(`Missing or invalid World FX rate for ${month} (FRED ${series})`);
 		}
-		converted.set(month, (1 + localReturn) * (currentFx / previousFx) - 1);
+		return rate;
+	};
+
+	const returns = new Map();
+	for (const [month, localReturn] of localReturns.entries()) {
+		if (month > lastFxMonth) continue;
+		const previousFx = rateAt(getPrevMonth(month));
+		const currentFx = rateAt(month);
+		returns.set(month, (1 + localReturn) * (currentFx / previousFx) - 1);
 	}
-	return converted;
+	return { returns, lastFxMonth };
 }
 
 function getPrevMonth(monthStr) {
@@ -155,11 +167,12 @@ function buildIndexFromMonthlyReturns(returnMap, base = 100) {
 	return closeMap;
 }
 
-function blendReturnSeries(components) {
+function blendReturnSeries(components, throughMonth) {
 	const months = monthSetUnion(components.map((item) => item.returns));
 	const out = new Map();
 
 	for (const month of months) {
+		if (throughMonth && month > throughMonth) break;
 		let weightedReturn = 0;
 		let weightSum = 0;
 		for (const component of components) {
@@ -258,7 +271,10 @@ function toCsv(regionCode, sourceLines, rows) {
 // WORLD returns are USD-converted, so US CPI is the correct deflator for them.
 const CPI_SOURCES = {
 	USD: { primary: 'CPIAUCSL', label: 'US CPI-U (CPIAUCSL, FRED)' },
-	GBP: { primary: 'GBRCPIALLMINMEI', label: 'UK CPI (GBRCPIALLMINMEI, FRED)' },
+	GBP: {
+		primary: 'GBRCPIALLMINMEI',
+		label: 'UK CPI (GBRCPIALLMINMEI, FRED) through 2025-03, extended with ONS D7BT'
+	},
 	// Euro-area HICP only starts 1996-12; stitch German CPI before that.
 	EUR: {
 		primary: 'CP0000EZ19M086NEST',
@@ -271,8 +287,62 @@ const CPI_SOURCES = {
 	}
 };
 
-// Long-bond yield level per region. The starting yield is the single best predictor of
-// a bond portfolio's forward return, so it anchors the "current conditions" preset.
+const UK_CPI_SPLICE_MONTH = '2025-03';
+const UK_CPI_ONS_URL =
+	'https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7bt/mm23/data';
+const ONS_MONTHS = [
+	'JAN',
+	'FEB',
+	'MAR',
+	'APR',
+	'MAY',
+	'JUN',
+	'JUL',
+	'AUG',
+	'SEP',
+	'OCT',
+	'NOV',
+	'DEC'
+];
+
+async function extendUkCpi(fredCpi) {
+	const response = await fetch(UK_CPI_ONS_URL);
+	if (!response.ok) throw new Error(`Failed to fetch ONS D7BT UK CPI: HTTP ${response.status}`);
+	const data = await response.json().catch((cause) => {
+		throw new Error('ONS D7BT UK CPI returned invalid JSON', { cause });
+	});
+	if (!Array.isArray(data?.months)) {
+		throw new Error('Unexpected ONS D7BT UK CPI response: expected a months array');
+	}
+	const onsCpi = new Map();
+	for (const observation of data.months) {
+		const { date, value: rawValue } = observation ?? {};
+		const [year, abbreviation] = typeof date === 'string' ? date.split(' ') : [];
+		const month = ONS_MONTHS.indexOf(abbreviation) + 1;
+		if (!/^\d{4}$/.test(year) || month === 0 || rawValue === undefined) {
+			throw new Error('Unexpected ONS D7BT UK CPI response: invalid monthly observation');
+		}
+		const value = Number(rawValue);
+		if (value > 0 && Number.isFinite(value)) {
+			onsCpi.set(`${year}-${String(month).padStart(2, '0')}`, value);
+		}
+	}
+	const fredAnchor = fredCpi.get(UK_CPI_SPLICE_MONTH);
+	const onsAnchor = onsCpi.get(UK_CPI_SPLICE_MONTH);
+	if (!(fredAnchor > 0 && onsAnchor > 0)) {
+		throw new Error(
+			`FRED and ONS D7BT UK CPI require a shared observation in ${UK_CPI_SPLICE_MONTH}`
+		);
+	}
+	if (!onsCpi.has('2025-04')) throw new Error('ONS D7BT did not continue the UK CPI series');
+	const extended = new Map([...fredCpi].filter(([month]) => month <= UK_CPI_SPLICE_MONTH));
+	for (const [month, value] of onsCpi) {
+		if (month > UK_CPI_SPLICE_MONTH) extended.set(month, fredAnchor * (value / onsAnchor));
+	}
+	return extended;
+}
+
+// The "current conditions" preset uses the long-bond yield as a forward-return proxy.
 // WORLD uses the same 50/20/30 US/UK/DE weighting as its bond return blend.
 const BOND_YIELD_SOURCES = {
 	USD: { series: [{ id: 'GS10', weight: 1 }], label: 'US 10Y (GS10, FRED)' },
@@ -316,10 +386,11 @@ async function fetchRegionBondYield(regionCode) {
 	return { series: out, label: config.label };
 }
 
-async function fetchRegionCpi(regionCode) {
+export async function fetchRegionCpi(regionCode) {
 	const config = CPI_SOURCES[regionCode];
 	if (!config) return { series: new Map(), label: 'none' };
 	const primary = await fetchFredSeries(config.primary);
+	if (regionCode === 'GBP') return { series: await extendUkCpi(primary), label: config.label };
 	if (!config.fallback) return { series: primary, label: config.label };
 	const fallback = await fetchFredSeries(config.fallback);
 	// Rescale the fallback onto the primary's level at the first overlapping month so
@@ -483,7 +554,7 @@ async function buildEurRegion() {
 	};
 }
 
-async function buildWorldRegion() {
+export async function buildWorldRegion() {
 	const [
 		spxClose,
 		ukxClose,
@@ -536,50 +607,48 @@ async function buildWorldRegion() {
 		{ returns: daxReturns, weight: 0.6 },
 		{ returns: adjustedCacReturns, weight: 0.4 }
 	]);
-	const usdPerDem = new Map([...demPerUsd.entries()].map(([month, value]) => [month, 1 / value]));
+	if (!usdPerEur.size) throw new Error('No World FX observations (FRED EXUSEU)');
+	const usdPerDem = invertFxRates(demPerUsd);
 	for (const [month, value] of usdPerEur.entries()) usdPerDem.set(month, value / 1.95583);
-	const eurEquityUsdReturns = convertLocalReturnsToUsd(eurEquityReturns, usdPerDem, () => 0.25);
-	const ukEquityUsdReturns = convertLocalReturnsToUsd(
-		monthlyReturnsFromCloseMap(ukxClose),
-		usdPerGbp,
-		(month) => (month < '1967-11' ? 2.8 : 2.4)
+	const eurEquityUsd = convertLocalReturnsToUsd(eurEquityReturns, usdPerDem, {
+		series: 'EXGEUS/EXUSEU',
+		firstObservation: '1971-01',
+		historicalRate: () => 0.25
+	});
+	const ukEquityUsd = convertLocalReturnsToUsd(monthlyReturnsFromCloseMap(ukxClose), usdPerGbp, {
+		series: 'EXUSUK',
+		firstObservation: '1971-01',
+		historicalRate: (month) => (month < '1967-11' ? 2.8 : 2.4)
+	});
+	const nkxUsd = convertLocalReturnsToUsd(
+		monthlyReturnsFromCloseMap(nkxClose),
+		invertFxRates(usdJpy),
+		{ series: 'EXJPUS', firstObservation: '1971-01', historicalRate: () => 1 / 360 }
+	);
+	const hsiUsd = convertLocalReturnsToUsd(
+		monthlyReturnsFromCloseMap(hsiClose),
+		invertFxRates(usdHkd),
+		{ series: 'EXHKUS', firstObservation: '1981-01', historicalRate: () => 1 / 5.7 }
 	);
 
-	// Process Japan (Nikkei) to USD
-	const nkxLocalReturns = monthlyReturnsFromCloseMap(nkxClose);
-	const nkxUsdReturns = new Map();
-	for (const [month, localRet] of nkxLocalReturns.entries()) {
-		// Before 1971, JPY was pegged to USD at 360
-		let prevFx = usdJpy.get(getPrevMonth(month)) || 360;
-		let currFx = usdJpy.get(month) || 360;
-		// Return in USD = (1 + local_return) * (prevFx / currFx) - 1
-		// (If JPY per USD goes down, JPY strengthened, US investor gains)
-		let fxReturn = prevFx / currFx;
-		nkxUsdReturns.set(month, (1 + localRet) * fxReturn - 1);
-	}
-
-	// Process Asia/EM (Hang Seng) to USD
-	const hsiLocalReturns = monthlyReturnsFromCloseMap(hsiClose);
-	const hsiUsdReturns = new Map();
-	for (const [month, localRet] of hsiLocalReturns.entries()) {
-		// Before 1983 peg, HKD hovered around 5-6, but for simplicity assuming fixed 5.7 if missing
-		let prevFx = usdHkd.get(getPrevMonth(month)) || 5.7;
-		let currFx = usdHkd.get(month) || 5.7;
-		let fxReturn = prevFx / currFx;
-		hsiUsdReturns.set(month, (1 + localRet) * fxReturn - 1);
-	}
-
 	// Option D backfill: Hang Seng starts in 1969. Backfill with Nikkei USD returns.
-	const emAsiaReturns = stitchSeries(hsiUsdReturns, nkxUsdReturns);
+	const emAsiaReturns = stitchSeries(hsiUsd.returns, nkxUsd.returns);
 
-	// Option D World Blend
-	const worldEquityReturns = blendReturnSeries([
-		{ returns: monthlyReturnsFromCloseMap(spxClose), weight: 0.55 },
-		{ returns: eurEquityUsdReturns, weight: 0.15 },
-		{ returns: ukEquityUsdReturns, weight: 0.05 },
-		{ returns: nkxUsdReturns, weight: 0.15 },
-		{ returns: emAsiaReturns, weight: 0.1 }
-	]);
+	// Drop the uncovered tail of the whole blend. Otherwise the available equity legs
+	// would inherit the weights of the missing ones if cash and bonds had newer data.
+	const lastCommonFxMonth = [eurEquityUsd, ukEquityUsd, nkxUsd, hsiUsd]
+		.map(({ lastFxMonth }) => lastFxMonth)
+		.sort()[0];
+	const worldEquityReturns = blendReturnSeries(
+		[
+			{ returns: monthlyReturnsFromCloseMap(spxClose), weight: 0.55 },
+			{ returns: eurEquityUsd.returns, weight: 0.15 },
+			{ returns: ukEquityUsd.returns, weight: 0.05 },
+			{ returns: nkxUsd.returns, weight: 0.15 },
+			{ returns: emAsiaReturns, weight: 0.1 }
+		],
+		lastCommonFxMonth
+	);
 	const worldEquityClose = buildIndexFromMonthlyReturns(worldEquityReturns);
 
 	const worldBondReturns = blendReturnSeries([
@@ -655,7 +724,10 @@ async function main() {
 	}
 }
 
-main().catch((error) => {
-	console.error('[retirement-import] Failed:', error);
-	process.exit(1);
-});
+const entryPoint = process.argv[1];
+if (entryPoint && existsSync(entryPoint) && realpathSync(entryPoint) === realpathSync(__filename)) {
+	main().catch((error) => {
+		console.error('[retirement-import] Failed:', error);
+		process.exitCode = 1;
+	});
+}

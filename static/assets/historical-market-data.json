@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-08-05T20:34:27.078Z",
+  "generatedAt": "2026-12-11T19:28:19.630Z",
   "methodology": {
     "frequency": "monthly -> annual",
     "annualization": "compound monthly returns within year",
@@ -12187,7 +12187,7 @@
         }
       },
       "annualCoverage": "1961-2025",
-      "monthlyCoverage": "1960-03..2025-03",
+      "monthlyCoverage": "1960-03..2026-01",
       "currentConditions": {
         "asOf": "2026-01",
         "bondYield": 0.04451,
@@ -18052,6 +18052,76 @@
           "bond": -0.00588604,
           "cash": 0.00365833,
           "inflation": 0.00368732
+        },
+        {
+          "month": "2025-04",
+          "equity": -0.00721614,
+          "bond": 0.00868584,
+          "cash": 0.00355,
+          "inflation": 0.01245421
+        },
+        {
+          "month": "2025-05",
+          "equity": 0.03570263,
+          "bond": 0.00212114,
+          "cash": 0.00349167,
+          "inflation": 0.00144718
+        },
+        {
+          "month": "2025-06",
+          "equity": 0.00173044,
+          "bond": 0.00914167,
+          "cash": 0.00345833,
+          "inflation": 0.00361272
+        },
+        {
+          "month": "2025-07",
+          "equity": 0.04547623,
+          "bond": -0.00094854,
+          "cash": 0.003375,
+          "inflation": 0.00071994
+        },
+        {
+          "month": "2025-08",
+          "equity": 0.00900303,
+          "bond": 0.00071754,
+          "cash": 0.00331667,
+          "inflation": 0.00215827
+        },
+        {
+          "month": "2025-09",
+          "equity": 0.02078385,
+          "bond": 0.00025954,
+          "cash": 0.00330833,
+          "inflation": 0
+        },
+        {
+          "month": "2025-10",
+          "equity": 0.04226788,
+          "bond": 0.01209302,
+          "cash": 0.003275,
+          "inflation": 0.00358938
+        },
+        {
+          "month": "2025-11",
+          "equity": 0.00336156,
+          "bond": 0.00897725,
+          "cash": 0.0032,
+          "inflation": -0.00214592
+        },
+        {
+          "month": "2025-12",
+          "equity": 0.02472866,
+          "bond": 0.00486246,
+          "cash": 0.003125,
+          "inflation": 0.00430108
+        },
+        {
+          "month": "2026-01",
+          "equity": 0.03244401,
+          "bond": 0.0059503,
+          "cash": 0.00309167,
+          "inflation": -0.00428266
         }
       ]
     },

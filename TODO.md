@@ -1498,13 +1498,11 @@ percentile outcome for that specific month, not one continuous scenario").
 
 ### 5.1 Regional CPI Series (M) — ✅ SHIPPED 2026-07-21
 
-Monthly CPI per region now lives in the raw CSVs (`cpi_index` column) and in
-`historical-market-data.json` (`monthlySeries[].inflation`). Sources: US `CPIAUCSL`,
-UK `GBRCPIALLMINMEI`, Euro-area `CP0000EZ19M086NEST` level-matched onto German
-`DEUCPIALLMINMEI` pre-1997, and US CPI for WORLD (its returns are USD-denominated).
-`--cpi-only` on the import script refreshes just this column without disturbing the
-market-data vintage. Known coverage limit: UK CPI ends 2025-03, so the GBP monthly
-series is trimmed there (annual moments still use full market history).
+Monthly CPI per region lives in the raw CSVs (`cpi_index` column) and in
+`historical-market-data.json` (`monthlySeries[].inflation`). The [source methodology](README.md#31-historical-sources-per-region)
+documents the UK splice from FRED to ONS in March 2025. All four shipped monthly
+series now reach January 2026. `--merge-rates` refreshes the CPI and long-yield
+columns while preserving the market-data vintage.
 
 ### 5.2 Extended Eurozone Proxy (M)
 

@@ -1599,7 +1599,11 @@ export function runMonteCarloSimulation(
 	const pathTapes: PathTape[] = [];
 	let successCount = 0;
 
-	const growthProb = getGrowthStationaryProbability(stayGrowth, stayCrisis);
+	// This is the chain that selects the inflation regime, including when history calibrates it.
+	const growthProb = getGrowthStationaryProbability(
+		monthlyMarkov.stayGrowth,
+		monthlyMarkov.stayCrisis
+	);
 	const crisisProb = 1 - growthProb;
 	// Floored at 0 (mirrored in the Rust engine): the input handler clamps this, restored
 	// share links do not, and a negative spread would put crisis-regime mean inflation below

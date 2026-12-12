@@ -594,6 +594,31 @@ describe('nominal cashflows deflated by realized inflation', () => {
 		expect(nominal.stats.finalMedian).toBeLessThan(realTerms.stats.finalMedian);
 	});
 
+	it('uses the calibrated monthly regime weights for modeled inflation', () => {
+		const input: RetirementInput = {
+			...nominalIncomeInput(),
+			historicalMomentTargeting: true,
+			historicalAnnualReturns: Array<number>(25).fill(0),
+			historicalMonthlyReturns: flatReturns.map((_, month) => (month % 6 === 0 ? -0.03 : 0.01)),
+			returnVariability: 0.1,
+			currentSavings: 100_000,
+			inflationMean: 0.025,
+			inflationVariability: 0.02,
+			inflationCrisisSpread: 0.03
+		};
+		const differentTemplate = {
+			...input,
+			regimeModel: { ...input.regimeModel, stayGrowth: 0.6, stayCrisis: 0.9 }
+		};
+		const run = (scenario: RetirementInput) =>
+			runMonteCarloSimulation(scenario, [], nominalIncome, [], MONTHS, 0).simulation
+				.finalPercentiles;
+
+		// Both forecasts sample the same calibrated chain. Changing a fallback template
+		// cannot change the real value of the nominal income or the terminal portfolio.
+		expect(run(differentTemplate)).toEqual(run(input));
+	});
+
 	it('makes outcomes path-dependent once inflation is volatile', () => {
 		// With the old deterministic index the annuity's real value was identical on every
 		// path; now it tracks each path's own realized inflation, so outcomes disperse.

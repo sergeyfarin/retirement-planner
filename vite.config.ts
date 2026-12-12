@@ -110,7 +110,10 @@ export default defineConfig({
 					 * but scheduling. Run in isolation the same tests pass 112/112.
 					 */
 					testTimeout: 30_000,
-					include: ['src/**/*.{test,spec}.{js,ts}'],
+					include: [
+						'src/**/*.{test,spec}.{js,ts}',
+						'scripts/import-retirement-market-data.test.mjs'
+					],
 					exclude: ['src/**/*.svelte.{test,spec}.{js,ts}']
 				}
 			}
