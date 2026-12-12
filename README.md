@@ -183,8 +183,10 @@ before 1997. World equity FX conversion uses monthly FRED series
 [`EXJPUS`](https://fred.stlouisfed.org/series/EXJPUS), and
 [`EXHKUS`](https://fred.stlouisfed.org/series/EXHKUS). The importer uses historical FX
 approximations for sterling, Deutsche marks, and yen before January 1971 and for Hong Kong
-dollars before January 1981. From those dates onward, a missing rate for either month of an equity
-return stops the World import and reports the FRED series and missing month.
+dollars before January 1981. A gap within published FX coverage stops the World import
+and reports the FRED series and missing month. The World blend waits for all four FX
+legs before including a newer month, keeping its weights stable when feeds update at
+different times.
 
 The shipped equity history starts before the official launch of several component
 indices. Pre-launch observations are historical proxies. The GBP series starts in 1960,

@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -119,6 +119,9 @@ function convertLocalReturnsToUsd(
 	usdPerLocalCurrency,
 	{ series, firstObservation, historicalRate }
 ) {
+	const lastFxMonth = [...usdPerLocalCurrency.keys()].sort().at(-1);
+	if (!lastFxMonth) throw new Error(`No World FX observations (FRED ${series})`);
+
 	const rateAt = (month) => {
 		const rate =
 			usdPerLocalCurrency.get(month) ?? (month < firstObservation ? historicalRate(month) : NaN);
@@ -128,13 +131,14 @@ function convertLocalReturnsToUsd(
 		return rate;
 	};
 
-	const converted = new Map();
+	const returns = new Map();
 	for (const [month, localReturn] of localReturns.entries()) {
+		if (month > lastFxMonth) continue;
 		const previousFx = rateAt(getPrevMonth(month));
 		const currentFx = rateAt(month);
-		converted.set(month, (1 + localReturn) * (currentFx / previousFx) - 1);
+		returns.set(month, (1 + localReturn) * (currentFx / previousFx) - 1);
 	}
-	return converted;
+	return { returns, lastFxMonth };
 }
 
 function getPrevMonth(monthStr) {
@@ -163,11 +167,12 @@ function buildIndexFromMonthlyReturns(returnMap, base = 100) {
 	return closeMap;
 }
 
-function blendReturnSeries(components) {
+function blendReturnSeries(components, throughMonth) {
 	const months = monthSetUnion(components.map((item) => item.returns));
 	const out = new Map();
 
 	for (const month of months) {
+		if (throughMonth && month > throughMonth) break;
 		let weightedReturn = 0;
 		let weightSum = 0;
 		for (const component of components) {
@@ -602,44 +607,48 @@ export async function buildWorldRegion() {
 		{ returns: daxReturns, weight: 0.6 },
 		{ returns: adjustedCacReturns, weight: 0.4 }
 	]);
+	if (!usdPerEur.size) throw new Error('No World FX observations (FRED EXUSEU)');
 	const usdPerDem = invertFxRates(demPerUsd);
 	for (const [month, value] of usdPerEur.entries()) usdPerDem.set(month, value / 1.95583);
-	const eurEquityUsdReturns = convertLocalReturnsToUsd(eurEquityReturns, usdPerDem, {
+	const eurEquityUsd = convertLocalReturnsToUsd(eurEquityReturns, usdPerDem, {
 		series: 'EXGEUS/EXUSEU',
 		firstObservation: '1971-01',
 		historicalRate: () => 0.25
 	});
-	const ukEquityUsdReturns = convertLocalReturnsToUsd(
-		monthlyReturnsFromCloseMap(ukxClose),
-		usdPerGbp,
-		{
-			series: 'EXUSUK',
-			firstObservation: '1971-01',
-			historicalRate: (month) => (month < '1967-11' ? 2.8 : 2.4)
-		}
-	);
-	const nkxUsdReturns = convertLocalReturnsToUsd(
+	const ukEquityUsd = convertLocalReturnsToUsd(monthlyReturnsFromCloseMap(ukxClose), usdPerGbp, {
+		series: 'EXUSUK',
+		firstObservation: '1971-01',
+		historicalRate: (month) => (month < '1967-11' ? 2.8 : 2.4)
+	});
+	const nkxUsd = convertLocalReturnsToUsd(
 		monthlyReturnsFromCloseMap(nkxClose),
 		invertFxRates(usdJpy),
 		{ series: 'EXJPUS', firstObservation: '1971-01', historicalRate: () => 1 / 360 }
 	);
-	const hsiUsdReturns = convertLocalReturnsToUsd(
+	const hsiUsd = convertLocalReturnsToUsd(
 		monthlyReturnsFromCloseMap(hsiClose),
 		invertFxRates(usdHkd),
 		{ series: 'EXHKUS', firstObservation: '1981-01', historicalRate: () => 1 / 5.7 }
 	);
 
 	// Option D backfill: Hang Seng starts in 1969. Backfill with Nikkei USD returns.
-	const emAsiaReturns = stitchSeries(hsiUsdReturns, nkxUsdReturns);
+	const emAsiaReturns = stitchSeries(hsiUsd.returns, nkxUsd.returns);
 
-	// Option D World Blend
-	const worldEquityReturns = blendReturnSeries([
-		{ returns: monthlyReturnsFromCloseMap(spxClose), weight: 0.55 },
-		{ returns: eurEquityUsdReturns, weight: 0.15 },
-		{ returns: ukEquityUsdReturns, weight: 0.05 },
-		{ returns: nkxUsdReturns, weight: 0.15 },
-		{ returns: emAsiaReturns, weight: 0.1 }
-	]);
+	// Drop the uncovered tail of the whole blend. Otherwise the available equity legs
+	// would inherit the weights of the missing ones if cash and bonds had newer data.
+	const lastCommonFxMonth = [eurEquityUsd, ukEquityUsd, nkxUsd, hsiUsd]
+		.map(({ lastFxMonth }) => lastFxMonth)
+		.sort()[0];
+	const worldEquityReturns = blendReturnSeries(
+		[
+			{ returns: monthlyReturnsFromCloseMap(spxClose), weight: 0.55 },
+			{ returns: eurEquityUsd.returns, weight: 0.15 },
+			{ returns: ukEquityUsd.returns, weight: 0.05 },
+			{ returns: nkxUsd.returns, weight: 0.15 },
+			{ returns: emAsiaReturns, weight: 0.1 }
+		],
+		lastCommonFxMonth
+	);
 	const worldEquityClose = buildIndexFromMonthlyReturns(worldEquityReturns);
 
 	const worldBondReturns = blendReturnSeries([
@@ -715,7 +724,8 @@ async function main() {
 	}
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+const entryPoint = process.argv[1];
+if (entryPoint && existsSync(entryPoint) && realpathSync(entryPoint) === realpathSync(__filename)) {
 	main().catch((error) => {
 		console.error('[retirement-import] Failed:', error);
 		process.exitCode = 1;
