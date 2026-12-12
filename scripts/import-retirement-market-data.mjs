@@ -110,20 +110,28 @@ function monthlyReturnsFromCloseMap(closeMap) {
 	return out;
 }
 
-function convertLocalReturnsToUsd(localReturns, usdPerLocalCurrency, fallbackUsdPerLocal) {
+function invertFxRates(rates) {
+	return new Map([...rates].map(([month, value]) => [month, 1 / value]));
+}
+
+function convertLocalReturnsToUsd(
+	localReturns,
+	usdPerLocalCurrency,
+	{ series, firstObservation, historicalRate }
+) {
+	const rateAt = (month) => {
+		const rate =
+			usdPerLocalCurrency.get(month) ?? (month < firstObservation ? historicalRate(month) : NaN);
+		if (!Number.isFinite(rate) || rate <= 0) {
+			throw new Error(`Missing or invalid World FX rate for ${month} (FRED ${series})`);
+		}
+		return rate;
+	};
+
 	const converted = new Map();
 	for (const [month, localReturn] of localReturns.entries()) {
-		const previousMonth = getPrevMonth(month);
-		const previousFx = usdPerLocalCurrency.get(previousMonth) ?? fallbackUsdPerLocal(previousMonth);
-		const currentFx = usdPerLocalCurrency.get(month) ?? fallbackUsdPerLocal(month);
-		if (
-			!Number.isFinite(previousFx) ||
-			!Number.isFinite(currentFx) ||
-			previousFx <= 0 ||
-			currentFx <= 0
-		) {
-			throw new Error(`Missing USD conversion rate around ${month}`);
-		}
+		const previousFx = rateAt(getPrevMonth(month));
+		const currentFx = rateAt(month);
 		converted.set(month, (1 + localReturn) * (currentFx / previousFx) - 1);
 	}
 	return converted;
@@ -294,21 +302,32 @@ const ONS_MONTHS = [
 
 async function extendUkCpi(fredCpi) {
 	const response = await fetch(UK_CPI_ONS_URL);
-	if (!response.ok) throw new Error(`Failed to fetch UK CPI from ONS: ${response.status}`);
-	const data = await response.json();
+	if (!response.ok) throw new Error(`Failed to fetch ONS D7BT UK CPI: HTTP ${response.status}`);
+	const data = await response.json().catch((cause) => {
+		throw new Error('ONS D7BT UK CPI returned invalid JSON', { cause });
+	});
+	if (!Array.isArray(data?.months)) {
+		throw new Error('Unexpected ONS D7BT UK CPI response: expected a months array');
+	}
 	const onsCpi = new Map();
 	for (const observation of data.months) {
-		const [year, abbreviation] = observation.date.split(' ');
+		const { date, value: rawValue } = observation ?? {};
+		const [year, abbreviation] = typeof date === 'string' ? date.split(' ') : [];
 		const month = ONS_MONTHS.indexOf(abbreviation) + 1;
-		const value = Number(observation.value);
-		if (/^\d{4}$/.test(year) && month > 0 && value > 0 && Number.isFinite(value)) {
+		if (!/^\d{4}$/.test(year) || month === 0 || rawValue === undefined) {
+			throw new Error('Unexpected ONS D7BT UK CPI response: invalid monthly observation');
+		}
+		const value = Number(rawValue);
+		if (value > 0 && Number.isFinite(value)) {
 			onsCpi.set(`${year}-${String(month).padStart(2, '0')}`, value);
 		}
 	}
 	const fredAnchor = fredCpi.get(UK_CPI_SPLICE_MONTH);
 	const onsAnchor = onsCpi.get(UK_CPI_SPLICE_MONTH);
 	if (!(fredAnchor > 0 && onsAnchor > 0)) {
-		throw new Error(`Missing UK CPI overlap in ${UK_CPI_SPLICE_MONTH}`);
+		throw new Error(
+			`FRED and ONS D7BT UK CPI require a shared observation in ${UK_CPI_SPLICE_MONTH}`
+		);
 	}
 	if (!onsCpi.has('2025-04')) throw new Error('ONS D7BT did not continue the UK CPI series');
 	const extended = new Map([...fredCpi].filter(([month]) => month <= UK_CPI_SPLICE_MONTH));
@@ -362,7 +381,7 @@ async function fetchRegionBondYield(regionCode) {
 	return { series: out, label: config.label };
 }
 
-async function fetchRegionCpi(regionCode) {
+export async function fetchRegionCpi(regionCode) {
 	const config = CPI_SOURCES[regionCode];
 	if (!config) return { series: new Map(), label: 'none' };
 	const primary = await fetchFredSeries(config.primary);
@@ -530,7 +549,7 @@ async function buildEurRegion() {
 	};
 }
 
-async function buildWorldRegion() {
+export async function buildWorldRegion() {
 	const [
 		spxClose,
 		ukxClose,
@@ -583,38 +602,32 @@ async function buildWorldRegion() {
 		{ returns: daxReturns, weight: 0.6 },
 		{ returns: adjustedCacReturns, weight: 0.4 }
 	]);
-	const usdPerDem = new Map([...demPerUsd.entries()].map(([month, value]) => [month, 1 / value]));
+	const usdPerDem = invertFxRates(demPerUsd);
 	for (const [month, value] of usdPerEur.entries()) usdPerDem.set(month, value / 1.95583);
-	const eurEquityUsdReturns = convertLocalReturnsToUsd(eurEquityReturns, usdPerDem, () => 0.25);
+	const eurEquityUsdReturns = convertLocalReturnsToUsd(eurEquityReturns, usdPerDem, {
+		series: 'EXGEUS/EXUSEU',
+		firstObservation: '1971-01',
+		historicalRate: () => 0.25
+	});
 	const ukEquityUsdReturns = convertLocalReturnsToUsd(
 		monthlyReturnsFromCloseMap(ukxClose),
 		usdPerGbp,
-		(month) => (month < '1967-11' ? 2.8 : 2.4)
+		{
+			series: 'EXUSUK',
+			firstObservation: '1971-01',
+			historicalRate: (month) => (month < '1967-11' ? 2.8 : 2.4)
+		}
 	);
-
-	// Process Japan (Nikkei) to USD
-	const nkxLocalReturns = monthlyReturnsFromCloseMap(nkxClose);
-	const nkxUsdReturns = new Map();
-	for (const [month, localRet] of nkxLocalReturns.entries()) {
-		// Before 1971, JPY was pegged to USD at 360
-		let prevFx = usdJpy.get(getPrevMonth(month)) || 360;
-		let currFx = usdJpy.get(month) || 360;
-		// Return in USD = (1 + local_return) * (prevFx / currFx) - 1
-		// (If JPY per USD goes down, JPY strengthened, US investor gains)
-		let fxReturn = prevFx / currFx;
-		nkxUsdReturns.set(month, (1 + localRet) * fxReturn - 1);
-	}
-
-	// Process Asia/EM (Hang Seng) to USD
-	const hsiLocalReturns = monthlyReturnsFromCloseMap(hsiClose);
-	const hsiUsdReturns = new Map();
-	for (const [month, localRet] of hsiLocalReturns.entries()) {
-		// Before 1983 peg, HKD hovered around 5-6, but for simplicity assuming fixed 5.7 if missing
-		let prevFx = usdHkd.get(getPrevMonth(month)) || 5.7;
-		let currFx = usdHkd.get(month) || 5.7;
-		let fxReturn = prevFx / currFx;
-		hsiUsdReturns.set(month, (1 + localRet) * fxReturn - 1);
-	}
+	const nkxUsdReturns = convertLocalReturnsToUsd(
+		monthlyReturnsFromCloseMap(nkxClose),
+		invertFxRates(usdJpy),
+		{ series: 'EXJPUS', firstObservation: '1971-01', historicalRate: () => 1 / 360 }
+	);
+	const hsiUsdReturns = convertLocalReturnsToUsd(
+		monthlyReturnsFromCloseMap(hsiClose),
+		invertFxRates(usdHkd),
+		{ series: 'EXHKUS', firstObservation: '1981-01', historicalRate: () => 1 / 5.7 }
+	);
 
 	// Option D backfill: Hang Seng starts in 1969. Backfill with Nikkei USD returns.
 	const emAsiaReturns = stitchSeries(hsiUsdReturns, nkxUsdReturns);
@@ -702,7 +715,9 @@ async function main() {
 	}
 }
 
-main().catch((error) => {
-	console.error('[retirement-import] Failed:', error);
-	process.exit(1);
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+	main().catch((error) => {
+		console.error('[retirement-import] Failed:', error);
+		process.exitCode = 1;
+	});
+}

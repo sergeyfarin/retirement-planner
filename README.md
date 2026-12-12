@@ -181,9 +181,10 @@ before 1997. World equity FX conversion uses monthly FRED series
 [`EXGEUS`](https://fred.stlouisfed.org/series/EXGEUS),
 [`EXUSEU`](https://fred.stlouisfed.org/series/EXUSEU),
 [`EXJPUS`](https://fred.stlouisfed.org/series/EXJPUS), and
-[`EXHKUS`](https://fred.stlouisfed.org/series/EXHKUS). Constant approximations to the
-prevailing Bretton Woods parities fill the pre-1971 GBP and German-mark FX history; they
-should not be read as a reconstruction of every historical parity adjustment.
+[`EXHKUS`](https://fred.stlouisfed.org/series/EXHKUS). The importer uses historical FX
+approximations for sterling, Deutsche marks, and yen before January 1971 and for Hong Kong
+dollars before January 1981. From those dates onward, a missing rate for either month of an equity
+return stops the World import and reports the FRED series and missing month.
 
 The shipped equity history starts before the official launch of several component
 indices. Pre-launch observations are historical proxies. The GBP series starts in 1960,
@@ -641,6 +642,10 @@ Where:
   inflation regime. For monthly historical returns with adjustments, the engine
   estimates that chain from the return series. The weighted average of the two
   regime means equals the configured inflation mean before the monthly draw and clamp.
+- In the annual-return modes (annual-only historical fallback and Parametric), the
+  annual return pool and monthly inflation use independently sampled regime chains.
+  High inflation and poor returns can coincide by chance. The inflation spread
+  changes inflation within its own regimes and leaves that chance association intact.
 - The spread cap limits the contribution from differences between regime means. The
   configured volatility still drives each regime's monthly draw. Realized annual
   inflation volatility also reflects how long the simulated regimes persist.
