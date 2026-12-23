@@ -24,6 +24,7 @@ pub struct WithdrawalRunner {
     // state
     initialized: bool,
     multiplier: f64,
+    /// Guardrails reference rate, set in the first month the portfolio funds spending.
     initial_rate: f64,
     held_monthly_portfolio_spending: f64,
     reviewed_monthly_income: f64,
@@ -83,12 +84,6 @@ impl WithdrawalRunner {
             return base;
         }
         if !self.initialized {
-            self.initial_rate = if balance > 0.0 {
-                portfolio_base * 12.0 / balance
-            } else {
-                0.0
-            };
-            self.multiplier = 1.0;
             self.held_monthly_portfolio_spending = portfolio_base;
             self.reviewed_monthly_income = income;
             self.initialized = true;
@@ -102,7 +97,17 @@ impl WithdrawalRunner {
 
         if self.kind == 1 {
             // Simplified withdrawal-rate guardrails inspired by Guyton-Klinger.
-            if is_year_start && balance > 0.0 && self.initial_rate > 0.0 {
+            // A withdrawal rate exists only while the portfolio funds some of the plan. When
+            // income covers it, follow the plan and leave the policy state untouched: a zero
+            // reference rate would disable the guardrails for good, and reviewing here would
+            // divide the spending band by zero.
+            if portfolio_base <= 0.0 {
+                return base;
+            }
+            if self.initial_rate <= 0.0 && balance > 0.0 {
+                self.initial_rate = portfolio_base * 12.0 / balance;
+            }
+            if is_year_start && balance > 0.0 {
                 let current_annual = portfolio_base * 12.0 * self.multiplier;
                 let current_rate = current_annual / balance;
                 if current_rate > self.initial_rate * (1.0 + self.guardrail_band) {
@@ -119,17 +124,9 @@ impl WithdrawalRunner {
                     .max(min_mult);
                 self.multiplier = self.multiplier.clamp(min_mult, max_mult);
             }
-            let adjusted_spending = if portfolio_base > 0.0 {
-                income + portfolio_base * self.multiplier
-            } else {
-                base
-            };
-            let clamped = adjusted_spending.clamp(monthly_floor, monthly_ceiling);
-            if portfolio_base > 0.0 {
-                clamped.max(income)
-            } else {
-                clamped
-            }
+            (income + portfolio_base * self.multiplier)
+                .clamp(monthly_floor, monthly_ceiling)
+                .max(income)
         } else {
             // Percent-of-portfolio (recomputed annually, held for the year).
             if is_year_start {

@@ -1546,6 +1546,65 @@ describe('withdrawal strategies', () => {
 		expect(evaluation.finalBalance).toBeCloseTo(110_000, 6);
 	});
 
+	/** Zero-return, zero-inflation guardrails run: 40k planned spending from age 60. */
+	function guardrailsYearEndBalances(
+		income: { fromAge: number; toAge: number; yearlyAmount: number },
+		startBalance: number,
+		years: number
+	): number[] {
+		const input = stressedInput({ kind: 'guardrails' });
+		input.currentAge = 60;
+		const cashflows = buildCashflowArrays(
+			input,
+			[{ id: 'sp', label: 'Living', fromAge: 60, toAge: 60 + years, yearlyAmount: 40_000 }],
+			[{ id: 'is', label: 'Bridge', ...income }],
+			[],
+			years * 12
+		);
+		const { balances } = evaluatePath(
+			{
+				assetReturns: new Float64Array(years * 12),
+				inflationRates: new Float64Array(years * 12)
+			},
+			cashflows,
+			startBalance,
+			years * 12,
+			input.withdrawalStrategy!,
+			0,
+			0,
+			0
+		);
+		return Array.from({ length: years }, (_, year) => balances[year * 12 + 11]);
+	}
+
+	it('activates guardrails when bridge income stops covering the plan', () => {
+		// 45k income funds the 40k plan for five years, growing 200k to 225k. From then on the
+		// reference rate is 40k / 225k. At the first review 185k is left, which is a 21.6%
+		// higher rate, so spending is cut 10% to 36k.
+		const balances = guardrailsYearEndBalances(
+			{ fromAge: 60, toAge: 65, yearlyAmount: 45_000 },
+			200_000,
+			7
+		);
+		expect(balances[4]).toBeCloseTo(225_000, 4);
+		expect(balances[5]).toBeCloseTo(185_000, 4);
+		expect(balances[6]).toBeCloseTo(149_000, 4);
+	});
+
+	// Above, exactly at, and inside the 1.4x ceiling, then income equal to the plan. The
+	// second used to divide zero by zero.
+	it.each([60_000, 56_000, 50_000, 40_000])(
+		'resumes planned guardrails spending after a %i temporary income',
+		(yearlyAmount) => {
+			const balances = guardrailsYearEndBalances(
+				{ fromAge: 61, toAge: 64, yearlyAmount },
+				10_000_000,
+				5
+			);
+			expect(balances[3] - balances[4]).toBeCloseTo(40_000, 4);
+		}
+	);
+
 	it.each(['guardrails', 'percentOfPortfolio'] as const)(
 		'normalises reversed spending bounds for %s',
 		(kind) => {

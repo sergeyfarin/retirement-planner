@@ -128,12 +128,61 @@ fn guardrail_band_applies_to_total_spending_when_income_is_present() {
 }
 
 #[test]
-fn guardrails_are_dormant_when_the_portfolio_is_already_empty_at_retirement() {
-    // With no balance the initial rate is undefined; spending must not be adjusted on the
-    // basis of a zero anchor.
+fn guardrails_wait_for_a_balance_before_setting_the_reference_rate() {
+    // With no balance the rate is undefined, so an empty portfolio must not anchor the
+    // policy at zero. A lump sum landing in the retirement month looks like this, because
+    // spending is decided before the lump sum is added.
     let mut runner = WithdrawalRunner::new(&strategy("guardrails"), 0);
     assert_eq!(runner.monthly_spending(0, 0.0, 3_000.0), 3_000.0);
-    assert_eq!(runner.monthly_spending(12, 5_000_000.0, 3_000.0), 3_000.0);
+    assert_eq!(runner.monthly_spending(1, 1_000_000.0, 3_000.0), 3_000.0);
+    assert_close(
+        runner.monthly_spending(12, 500_000.0, 3_000.0),
+        2_700.0,
+        1e-9,
+    );
+}
+
+#[test]
+fn guardrails_anchor_at_the_first_month_the_portfolio_funds_spending() {
+    // Income covers the plan for two years, so there is no withdrawal rate to anchor to.
+    let mut runner = WithdrawalRunner::new(&strategy("guardrails"), 0);
+    for month in 0..24 {
+        assert_eq!(
+            runner.monthly_spending_with_income(month, 1_000_000.0, 3_000.0, 3_500.0),
+            3_000.0
+        );
+    }
+    // The income stops: 36,000 / 1,000,000 becomes the reference rate...
+    assert_eq!(runner.monthly_spending(24, 1_000_000.0, 3_000.0), 3_000.0);
+    // ...and a halved portfolio a year later triggers the usual cut.
+    assert_close(
+        runner.monthly_spending(36, 500_000.0, 3_000.0),
+        2_700.0,
+        1e-9,
+    );
+}
+
+#[test]
+fn guardrails_ignore_reviews_while_income_covers_the_plan() {
+    // Surplus income above the ceiling, exactly at it, between plan and ceiling, and equal
+    // to the plan. None may move the multiplier that applies once the income stops.
+    for income in [4_500.0, 4_200.0, 3_500.0, 3_000.0] {
+        let mut runner = WithdrawalRunner::new(&strategy("guardrails"), 0);
+        for month in 0..24 {
+            runner.monthly_spending(month, 1_000_000.0, 3_000.0);
+        }
+        for month in 24..60 {
+            assert_eq!(
+                runner.monthly_spending_with_income(month, 1_000_000.0, 3_000.0, income),
+                3_000.0
+            );
+        }
+        assert_close(
+            runner.monthly_spending(60, 1_000_000.0, 3_000.0),
+            3_000.0,
+            1e-9,
+        );
+    }
 }
 
 #[test]

@@ -106,6 +106,26 @@ strangers at the tool, and none of them were tracked as TODO items.
 
 These bias current results **materially pessimistic** and should land before new features.
 
+### ✅ 0.29 Income covering the plan broke `guardrails` (M) — fixed 2026-12-23
+
+Three failures shared one cause: the policy was reviewed, or anchored, in months without a
+portfolio withdrawal.
+
+- Income covering the plan in the first retirement month stored a zero reference rate, which
+  disabled the guardrails for the rest of the plan.
+- Income above `spendingCeiling` × planned spending drove the multiplier to 0, so spending
+  fell to the floor when that income ended, whatever the balance.
+- Income exactly at the ceiling divided zero by zero. TypeScript returned `NaN` and counted
+  the path as a success; Rust fell to the floor as above.
+
+Both engines now set the reference rate in the first month with a portfolio withdrawal and a
+positive balance, and leave the policy state unchanged while income covers the plan.
+
+**Still open:** the reference rate comes from a single month, so bridge income just below
+planned spending anchors it near zero and forces cuts to the floor once the bridge ends.
+Planned schedule changes also move the measured rate as if markets had moved. Fixing that
+needs a rule for re-basing the reference rate.
+
 ### ✅ 0.28 `guardrails` consumed surplus income instead of investing it (M) — fixed 2026-08-06
 
 Before the fix, `WithdrawalRunner` ended the guardrails branch with `.max(income)`

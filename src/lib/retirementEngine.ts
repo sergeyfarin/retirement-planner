@@ -67,6 +67,7 @@ class WithdrawalRunner {
 	private readonly spendingCeiling: number;
 	private initialized = false;
 	private multiplier = 1;
+	/** Guardrails reference rate, set in the first month the portfolio funds spending. */
 	private initialRate = 0;
 	private heldMonthlyPortfolioSpending = 0;
 	private reviewedMonthlyIncome = 0;
@@ -98,8 +99,6 @@ class WithdrawalRunner {
 		// nothing for the policy to adapt.
 		if (!this.initialized && base <= 0) return base;
 		if (!this.initialized) {
-			this.initialRate = balance > 0 ? (portfolioBase * 12) / balance : 0;
-			this.multiplier = 1;
 			this.heldMonthlyPortfolioSpending = portfolioBase;
 			this.reviewedMonthlyIncome = income;
 			this.initialized = true;
@@ -115,7 +114,15 @@ class WithdrawalRunner {
 		const monthlyCeiling = ceilingAnnual / 12;
 
 		if (this.kind === 1) {
-			if (isYearStart && balance > 0 && this.initialRate > 0) {
+			// A withdrawal rate exists only while the portfolio funds some of the plan. When
+			// income covers it, follow the plan and leave the policy state untouched: a zero
+			// reference rate would disable the guardrails for good, and reviewing here would
+			// divide the spending band by zero.
+			if (portfolioBase <= 0) return base;
+			if (this.initialRate <= 0 && balance > 0) {
+				this.initialRate = (portfolioBase * 12) / balance;
+			}
+			if (isYearStart && balance > 0) {
 				const currentAnnual = portfolioBase * 12 * this.multiplier;
 				const currentRate = currentAnnual / balance;
 				if (currentRate > this.initialRate * (1 + this.guardrailBand)) {
@@ -132,9 +139,8 @@ class WithdrawalRunner {
 				);
 				this.multiplier = Math.min(maxMultiplier, Math.max(minMultiplier, this.multiplier));
 			}
-			const adjustedSpending = portfolioBase > 0 ? income + portfolioBase * this.multiplier : base;
-			const clamped = Math.min(monthlyCeiling, Math.max(monthlyFloor, adjustedSpending));
-			return portfolioBase > 0 ? Math.max(income, clamped) : clamped;
+			const adjustedSpending = income + portfolioBase * this.multiplier;
+			return Math.max(income, Math.min(monthlyCeiling, Math.max(monthlyFloor, adjustedSpending)));
 		}
 
 		if (isYearStart) {
