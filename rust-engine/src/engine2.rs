@@ -24,8 +24,11 @@ pub struct WithdrawalRunner {
     // state
     initialized: bool,
     multiplier: f64,
-    /// Guardrails reference rate, set in the first month the portfolio funds spending.
+    /// Guardrails reference rate, set when the portfolio funds spending from the first month.
     initial_rate: f64,
+    /// Guardrails reference balance, used instead of `initial_rate` when the portfolio only
+    /// starts funding spending later. See `monthly_spending_with_income`.
+    reference_balance: f64,
     held_monthly_portfolio_spending: f64,
     reviewed_monthly_income: f64,
 }
@@ -54,6 +57,7 @@ impl WithdrawalRunner {
             initialized: false,
             multiplier: 1.0,
             initial_rate: 0.0,
+            reference_balance: 0.0,
             held_monthly_portfolio_spending: 0.0,
             reviewed_monthly_income: 0.0,
         }
@@ -84,6 +88,11 @@ impl WithdrawalRunner {
             return base;
         }
         if !self.initialized {
+            self.initial_rate = if balance > 0.0 {
+                portfolio_base * 12.0 / balance
+            } else {
+                0.0
+            };
             self.held_monthly_portfolio_spending = portfolio_base;
             self.reviewed_monthly_income = income;
             self.initialized = true;
@@ -98,21 +107,28 @@ impl WithdrawalRunner {
         if self.kind == 1 {
             // Simplified withdrawal-rate guardrails inspired by Guyton-Klinger.
             // A withdrawal rate exists only while the portfolio funds some of the plan. When
-            // income covers it, follow the plan and leave the policy state untouched: a zero
-            // reference rate would disable the guardrails for good, and reviewing here would
-            // divide the spending band by zero.
+            // income covers it, follow the plan and leave the policy state untouched:
+            // reviewing here would divide the spending band by zero.
             if portfolio_base <= 0.0 {
                 return base;
             }
-            if self.initial_rate <= 0.0 && balance > 0.0 {
-                self.initial_rate = portfolio_base * 12.0 / balance;
+            // Without a usable rate in the first month, wait for the portfolio to start
+            // funding the plan and remember the balance instead. The gap can open slowly (a
+            // pension that is not indexed) or while a lump sum is due, so that month's rate
+            // says little about the plan. Comparing balances ignores planned gap changes.
+            if self.initial_rate <= 0.0 && self.reference_balance <= 0.0 && balance > 0.0 {
+                self.reference_balance = balance;
             }
             if is_year_start && balance > 0.0 {
-                let current_annual = portfolio_base * 12.0 * self.multiplier;
-                let current_rate = current_annual / balance;
-                if current_rate > self.initial_rate * (1.0 + self.guardrail_band) {
+                let (current_rate, reference_rate) = if self.reference_balance > 0.0 {
+                    (self.multiplier / balance, 1.0 / self.reference_balance)
+                } else {
+                    let current_annual = portfolio_base * 12.0 * self.multiplier;
+                    (current_annual / balance, self.initial_rate)
+                };
+                if current_rate > reference_rate * (1.0 + self.guardrail_band) {
                     self.multiplier *= 1.0 - self.adjustment;
-                } else if current_rate < self.initial_rate * (1.0 - self.guardrail_band) {
+                } else if current_rate < reference_rate * (1.0 - self.guardrail_band) {
                     self.multiplier *= 1.0 + self.adjustment;
                 }
                 // The configured band applies to total spending, while the multiplier only
@@ -142,6 +158,20 @@ impl WithdrawalRunner {
             let adjusted_portfolio_spending =
                 (self.held_monthly_portfolio_spending - income_change).max(0.0);
             (income + adjusted_portfolio_spending).clamp(monthly_floor, monthly_ceiling)
+        }
+    }
+
+    /// Moves the reference balance with a planned lump sum so the next review does not read it
+    /// as market drift. `balance` is the portfolio just before the lump sum. An inflow is added
+    /// in full; an outflow scales the reference by the share of the portfolio that remains.
+    pub fn record_lump_sum(&mut self, amount: f64, balance: f64) {
+        if self.reference_balance <= 0.0 {
+            return;
+        }
+        if amount >= 0.0 {
+            self.reference_balance += amount;
+        } else if balance > 0.0 {
+            self.reference_balance *= (1.0 + amount / balance).max(0.0);
         }
     }
 }
@@ -557,7 +587,9 @@ pub fn evaluate_path_from_month(
 
         let effective_spending =
             runner.monthly_spending_with_income(month, balance, base_spending, income);
-        balance += income - effective_spending + cashflows.lump_sum_by_month[month];
+        let lump_sum = cashflows.lump_sum_by_month[month];
+        runner.record_lump_sum(lump_sum, balance + income - effective_spending);
+        balance += income - effective_spending + lump_sum;
         if balance < 0.0 {
             cumulative_shortfall += -balance;
             if !depleted {

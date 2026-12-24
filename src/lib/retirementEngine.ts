@@ -67,8 +67,13 @@ class WithdrawalRunner {
 	private readonly spendingCeiling: number;
 	private initialized = false;
 	private multiplier = 1;
-	/** Guardrails reference rate, set in the first month the portfolio funds spending. */
+	/** Guardrails reference rate, set when the portfolio funds spending from the first month. */
 	private initialRate = 0;
+	/**
+	 * Guardrails reference balance, used instead of `initialRate` when the portfolio only
+	 * starts funding spending later. See `monthlySpending`.
+	 */
+	private referenceBalance = 0;
 	private heldMonthlyPortfolioSpending = 0;
 	private reviewedMonthlyIncome = 0;
 
@@ -99,6 +104,7 @@ class WithdrawalRunner {
 		// nothing for the policy to adapt.
 		if (!this.initialized && base <= 0) return base;
 		if (!this.initialized) {
+			this.initialRate = balance > 0 ? (portfolioBase * 12) / balance : 0;
 			this.heldMonthlyPortfolioSpending = portfolioBase;
 			this.reviewedMonthlyIncome = income;
 			this.initialized = true;
@@ -115,19 +121,25 @@ class WithdrawalRunner {
 
 		if (this.kind === 1) {
 			// A withdrawal rate exists only while the portfolio funds some of the plan. When
-			// income covers it, follow the plan and leave the policy state untouched: a zero
-			// reference rate would disable the guardrails for good, and reviewing here would
-			// divide the spending band by zero.
+			// income covers it, follow the plan and leave the policy state untouched:
+			// reviewing here would divide the spending band by zero.
 			if (portfolioBase <= 0) return base;
-			if (this.initialRate <= 0 && balance > 0) {
-				this.initialRate = (portfolioBase * 12) / balance;
+			// Without a usable rate in the first month, wait for the portfolio to start
+			// funding the plan and remember the balance instead. The gap can open slowly (a
+			// pension that is not indexed) or while a lump sum is due, so that month's rate
+			// says little about the plan. Comparing balances ignores planned gap changes.
+			if (this.initialRate <= 0 && this.referenceBalance <= 0 && balance > 0) {
+				this.referenceBalance = balance;
 			}
 			if (isYearStart && balance > 0) {
-				const currentAnnual = portfolioBase * 12 * this.multiplier;
-				const currentRate = currentAnnual / balance;
-				if (currentRate > this.initialRate * (1 + this.guardrailBand)) {
+				const useBalance = this.referenceBalance > 0;
+				const currentRate = useBalance
+					? this.multiplier / balance
+					: (portfolioBase * 12 * this.multiplier) / balance;
+				const referenceRate = useBalance ? 1 / this.referenceBalance : this.initialRate;
+				if (currentRate > referenceRate * (1 + this.guardrailBand)) {
 					this.multiplier *= 1 - this.adjustment;
-				} else if (currentRate < this.initialRate * (1 - this.guardrailBand)) {
+				} else if (currentRate < referenceRate * (1 - this.guardrailBand)) {
 					this.multiplier *= 1 + this.adjustment;
 				}
 				// The band describes total spending. Convert it to bounds on the
@@ -156,6 +168,20 @@ class WithdrawalRunner {
 		const incomeChange = income - this.reviewedMonthlyIncome;
 		const adjustedPortfolioSpending = Math.max(0, this.heldMonthlyPortfolioSpending - incomeChange);
 		return Math.min(monthlyCeiling, Math.max(monthlyFloor, income + adjustedPortfolioSpending));
+	}
+
+	/**
+	 * Moves the reference balance with a planned lump sum so the next review does not read it
+	 * as market drift. `balance` is the portfolio just before the lump sum. An inflow is added
+	 * in full; an outflow scales the reference by the share of the portfolio that remains.
+	 */
+	recordLumpSum(amount: number, balance: number): void {
+		if (this.referenceBalance <= 0) return;
+		if (amount >= 0) {
+			this.referenceBalance += amount;
+		} else if (balance > 0) {
+			this.referenceBalance *= Math.max(0, 1 + amount / balance);
+		}
 	}
 }
 
@@ -932,7 +958,9 @@ export function evaluatePathFromMonth(
 		}
 
 		const effectiveSpending = runner.monthlySpending(month, balance, baseSpending, income);
-		balance += income - effectiveSpending + cashflows.lumpSumByMonth[month];
+		const lumpSum = cashflows.lumpSumByMonth[month];
+		runner.recordLumpSum(lumpSum, balance + income - effectiveSpending);
+		balance += income - effectiveSpending + lumpSum;
 		if (balance < 0) {
 			cumulativeShortfall += -balance;
 			if (!depleted) firstDepletionMonth = month;

@@ -1546,11 +1546,20 @@ describe('withdrawal strategies', () => {
 		expect(evaluation.finalBalance).toBeCloseTo(110_000, 6);
 	});
 
-	/** Zero-return, zero-inflation guardrails run: 40k planned spending from age 60. */
+	/** Constant-return guardrails run: 40k planned spending from age 60. */
 	function guardrailsYearEndBalances(
-		income: { fromAge: number; toAge: number; yearlyAmount: number },
+		income: { fromAge: number; toAge: number; yearlyAmount: number; inflationAdjusted?: boolean },
 		startBalance: number,
-		years: number
+		years: number,
+		{
+			lumpSum,
+			annualReturn = 0,
+			annualInflation = 0
+		}: {
+			lumpSum?: { age: number; amount: number };
+			annualReturn?: number;
+			annualInflation?: number;
+		} = {}
 	): number[] {
 		const input = stressedInput({ kind: 'guardrails' });
 		input.currentAge = 60;
@@ -1558,13 +1567,13 @@ describe('withdrawal strategies', () => {
 			input,
 			[{ id: 'sp', label: 'Living', fromAge: 60, toAge: 60 + years, yearlyAmount: 40_000 }],
 			[{ id: 'is', label: 'Bridge', ...income }],
-			[],
+			lumpSum ? [{ id: 'ls', label: 'Lump sum', ...lumpSum }] : [],
 			years * 12
 		);
 		const { balances } = evaluatePath(
 			{
-				assetReturns: new Float64Array(years * 12),
-				inflationRates: new Float64Array(years * 12)
+				assetReturns: new Float64Array(years * 12).fill((1 + annualReturn) ** (1 / 12) - 1),
+				inflationRates: new Float64Array(years * 12).fill((1 + annualInflation) ** (1 / 12) - 1)
 			},
 			cashflows,
 			startBalance,
@@ -1578,8 +1587,8 @@ describe('withdrawal strategies', () => {
 	}
 
 	it('activates guardrails when bridge income stops covering the plan', () => {
-		// 45k income funds the 40k plan for five years, growing 200k to 225k. From then on the
-		// reference rate is 40k / 225k. At the first review 185k is left, which is a 21.6%
+		// 45k income funds the 40k plan for five years, growing 200k to 225k, which becomes the
+		// reference balance. At the first review 185k is left, which is a 21.6%
 		// higher rate, so spending is cut 10% to 36k.
 		const balances = guardrailsYearEndBalances(
 			{ fromAge: 60, toAge: 65, yearlyAmount: 45_000 },
@@ -1590,6 +1599,44 @@ describe('withdrawal strategies', () => {
 		expect(balances[5]).toBeCloseTo(185_000, 4);
 		expect(balances[6]).toBeCloseTo(149_000, 4);
 	});
+
+	it('keeps guardrails steady while a pension without indexation falls behind', () => {
+		// With zero real growth the 1M portfolio only pays the slowly widening gap, so it stays
+		// inside the band and spending must match the plan in every year.
+		const pension = { fromAge: 60, toAge: 80, yearlyAmount: 41_000, inflationAdjusted: false };
+		const rates = { annualReturn: 0.02, annualInflation: 0.02 };
+		const balances = guardrailsYearEndBalances(pension, 1_000_000, 20, rates);
+
+		let expected = 1_000_000;
+		let priceLevel = 1;
+		for (let month = 0; month < 240; month++) {
+			expected += (41_000 / priceLevel - 40_000) / 12;
+			priceLevel *= 1.02 ** (1 / 12);
+		}
+		expect(expected).toBeGreaterThan(850_000);
+		expect(balances[19]).toBeCloseTo(expected, 2);
+	});
+
+	// 41k income covers the plan to 65, leaving 105k. The later 1M is part of the plan, so
+	// spending must not climb towards the 56k ceiling. When it lands in or soon after the month
+	// the income ends, spending stays at 40k. When it is a year away, the first review sees 65k
+	// left of 105k and makes one ordinary 10% cut to 36k.
+	it.each([
+		{ age: 65, spentAfter65: 5 * 40_000 },
+		{ age: 65.5, spentAfter65: 5 * 40_000 },
+		{ age: 66, spentAfter65: 40_000 + 4 * 36_000 }
+	])(
+		'does not raise guardrails spending after a planned lump sum at $age',
+		({ age, spentAfter65 }) => {
+			const balances = guardrailsYearEndBalances(
+				{ fromAge: 60, toAge: 65, yearlyAmount: 41_000 },
+				100_000,
+				10,
+				{ lumpSum: { age, amount: 1_000_000 } }
+			);
+			expect(balances[9]).toBeCloseTo(1_105_000 - spentAfter65, 4);
+		}
+	);
 
 	// Above, exactly at, and inside the 1.4x ceiling, then income equal to the plan. The
 	// second used to divide zero by zero.

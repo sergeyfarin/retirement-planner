@@ -422,6 +422,35 @@ const scenarios: Array<{
 				inflationAdjusted: true
 			}
 		]
+	},
+	{
+		name: 'guardrails with a pension that loses value to inflation',
+		input: baseInput({
+			retirementAge: CURRENT_AGE,
+			currentSavings: 600_000,
+			withdrawalStrategy: { kind: 'guardrails' }
+		}),
+		retireMonth: 0,
+		spendingPeriods: [
+			{
+				id: 'sp-living',
+				label: 'Living',
+				fromAge: CURRENT_AGE,
+				toAge: UNTIL_AGE,
+				yearlyAmount: 40_000,
+				inflationAdjusted: true
+			}
+		],
+		incomeSources: [
+			{
+				id: 'is-pension',
+				label: 'Pension',
+				fromAge: CURRENT_AGE,
+				toAge: UNTIL_AGE,
+				yearlyAmount: 41_000,
+				inflationAdjusted: false
+			}
+		]
 	}
 ];
 

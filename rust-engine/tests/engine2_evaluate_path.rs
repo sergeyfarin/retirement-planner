@@ -128,7 +128,7 @@ fn guardrail_band_applies_to_total_spending_when_income_is_present() {
 }
 
 #[test]
-fn guardrails_wait_for_a_balance_before_setting_the_reference_rate() {
+fn guardrails_wait_for_a_balance_before_setting_the_reference() {
     // With no balance the rate is undefined, so an empty portfolio must not anchor the
     // policy at zero. A lump sum landing in the retirement month looks like this, because
     // spending is decided before the lump sum is added.
@@ -152,12 +152,77 @@ fn guardrails_anchor_at_the_first_month_the_portfolio_funds_spending() {
             3_000.0
         );
     }
-    // The income stops: 36,000 / 1,000,000 becomes the reference rate...
+    // The income stops: 1,000,000 becomes the reference balance...
     assert_eq!(runner.monthly_spending(24, 1_000_000.0, 3_000.0), 3_000.0);
     // ...and a halved portfolio a year later triggers the usual cut.
     assert_close(
         runner.monthly_spending(36, 500_000.0, 3_000.0),
         2_700.0,
+        1e-9,
+    );
+}
+
+#[test]
+fn guardrails_ignore_a_slowly_widening_income_gap() {
+    // A pension without indexation starts above the plan and loses 2% a year. The first gap
+    // is a few euros, but a steady portfolio must not be read as an overspent one.
+    let mut runner = WithdrawalRunner::new(&strategy("guardrails"), 0);
+    for month in 0..360 {
+        let income = 3_050.0 / 1.02_f64.powf(month as f64 / 12.0);
+        assert_close(
+            runner.monthly_spending_with_income(month, 1_000_000.0, 3_000.0, income),
+            3_000.0,
+            1e-9,
+        );
+    }
+}
+
+#[test]
+fn guardrails_do_not_read_a_planned_lump_sum_as_market_drift() {
+    // Covering income ends after a year. The lump sum lands `delay` months later, on a small
+    // but non-zero balance.
+    for delay in [0, 7, 12] {
+        let mut runner = WithdrawalRunner::new(&strategy("guardrails"), 0);
+        for month in 0..12 {
+            runner.monthly_spending_with_income(month, 50_000.0, 3_000.0, 3_500.0);
+        }
+        for month in 12..=12 + delay {
+            runner.monthly_spending(month, 50_000.0, 3_000.0);
+        }
+        runner.record_lump_sum(1_000_000.0, 47_000.0);
+        for month in 13 + delay..72 {
+            assert_eq!(
+                runner.monthly_spending(month, 1_047_000.0, 3_000.0),
+                3_000.0,
+                "delay {delay}, month {month}"
+            );
+        }
+        // A real fall from there still triggers a cut.
+        assert_close(
+            runner.monthly_spending(72, 600_000.0, 3_000.0),
+            2_700.0,
+            1e-9,
+        );
+    }
+}
+
+#[test]
+fn guardrails_scale_the_reference_by_a_planned_outflow() {
+    let mut runner = WithdrawalRunner::new(&strategy("guardrails"), 0);
+    runner.monthly_spending_with_income(0, 500_000.0, 3_000.0, 3_500.0);
+    runner.monthly_spending(1, 500_000.0, 3_000.0);
+    // Half of an 800,000 portfolio is spent on a house: the reference becomes 250,000, so
+    // 400,000 is as far above it as 800,000 was above 500,000 and spending still rises.
+    runner.record_lump_sum(-400_000.0, 800_000.0);
+    assert_close(
+        runner.monthly_spending(12, 400_000.0, 3_000.0),
+        3_300.0,
+        1e-9,
+    );
+    // Exactly on the reference after the raise is inside the band again.
+    assert_close(
+        runner.monthly_spending(24, 275_000.0, 3_000.0),
+        3_300.0,
         1e-9,
     );
 }

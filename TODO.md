@@ -118,13 +118,19 @@ portfolio withdrawal.
 - Income exactly at the ceiling divided zero by zero. TypeScript returned `NaN` and counted
   the path as a success; Rust fell to the floor as above.
 
-Both engines now set the reference rate in the first month with a portfolio withdrawal and a
-positive balance, and leave the policy state unchanged while income covers the plan.
+Both engines now leave the policy state unchanged while income covers the plan, and start the
+policy in the first month with a portfolio withdrawal and a positive balance. A late start
+stores that month's balance, not its withdrawal rate. A rate taken there is misleading: a
+pension without indexation opens the gap by a few euros at first, which forced cuts to the
+floor, and a lump sum due in or after that month made the rate look very high, which raised
+spending to the ceiling. Planned lump sums move the reference balance with them.
 
-**Still open:** the reference rate comes from a single month, so bridge income just below
-planned spending anchors it near zero and forces cuts to the floor once the bridge ends.
-Planned schedule changes also move the measured rate as if markets had moved. Fixing that
-needs a rule for re-basing the reference rate.
+**Still open:** plans that draw on the portfolio from the first retirement month keep the
+rate rule and their previous results. There, bridge income just below planned spending still
+anchors the rate near zero and forces cuts to the floor once the bridge ends, and planned
+income changes and lump sums still move the measured rate as if markets had moved. Using the
+reference balance everywhere would fix that, but it changes results for every plan whose
+income changes after retirement, so it needs a deliberate decision.
 
 ### ✅ 0.28 `guardrails` consumed surplus income instead of investing it (M) — fixed 2026-08-06
 
