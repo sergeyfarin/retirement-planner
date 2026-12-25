@@ -1546,9 +1546,16 @@ describe('withdrawal strategies', () => {
 		expect(evaluation.finalBalance).toBeCloseTo(110_000, 6);
 	});
 
+	type YearlyIncome = {
+		fromAge: number;
+		toAge: number;
+		yearlyAmount: number;
+		inflationAdjusted?: boolean;
+	};
+
 	/** Constant-return guardrails run: 40k planned spending from age 60. */
 	function guardrailsYearEndBalances(
-		income: { fromAge: number; toAge: number; yearlyAmount: number; inflationAdjusted?: boolean },
+		income: YearlyIncome | YearlyIncome[],
 		startBalance: number,
 		years: number,
 		{
@@ -1566,7 +1573,7 @@ describe('withdrawal strategies', () => {
 		const cashflows = buildCashflowArrays(
 			input,
 			[{ id: 'sp', label: 'Living', fromAge: 60, toAge: 60 + years, yearlyAmount: 40_000 }],
-			[{ id: 'is', label: 'Bridge', ...income }],
+			[income].flat().map((row, index) => ({ id: `is-${index}`, label: 'Income', ...row })),
 			lumpSum ? [{ id: 'ls', label: 'Lump sum', ...lumpSum }] : [],
 			years * 12
 		);
@@ -1637,6 +1644,25 @@ describe('withdrawal strategies', () => {
 			expect(balances[9]).toBeCloseTo(1_105_000 - spentAfter65, 4);
 		}
 	);
+
+	it('does not treat saved surplus income as portfolio growth under guardrails', () => {
+		// Guardrails start at 62 with 62k. After a year without income, 40k a year is saved to
+		// 70, which moves the reference to 342k while the portfolio holds 302k. Spending stays
+		// at 40k that year. At 71 the portfolio is 282k, a 21% higher rate, so the 20k funded by
+		// the portfolio is cut to 18k.
+		const balances = guardrailsYearEndBalances(
+			[
+				{ fromAge: 60, toAge: 62, yearlyAmount: 41_000 },
+				{ fromAge: 63, toAge: 70, yearlyAmount: 80_000 },
+				{ fromAge: 70, toAge: 72, yearlyAmount: 20_000 }
+			],
+			60_000,
+			12
+		);
+		expect(balances[9]).toBeCloseTo(302_000, 4);
+		expect(balances[10]).toBeCloseTo(282_000, 4);
+		expect(balances[11]).toBeCloseTo(264_000, 4);
+	});
 
 	// Above, exactly at, and inside the 1.4x ceiling, then income equal to the plan. The
 	// second used to divide zero by zero.

@@ -161,10 +161,11 @@ impl WithdrawalRunner {
         }
     }
 
-    /// Moves the reference balance with a planned lump sum so the next review does not read it
-    /// as market drift. `balance` is the portfolio just before the lump sum. An inflow is added
-    /// in full; an outflow scales the reference by the share of the portfolio that remains.
-    pub fn record_lump_sum(&mut self, amount: f64, balance: f64) {
+    /// Moves the reference balance with a planned flow (saved surplus income or a lump sum) so
+    /// the next review does not read it as market drift. `balance` is the portfolio just before
+    /// the flow. An inflow is added in full; an outflow scales the reference by the share of
+    /// the portfolio that remains.
+    pub fn record_planned_flow(&mut self, amount: f64, balance: f64) {
         if self.reference_balance <= 0.0 {
             return;
         }
@@ -588,7 +589,8 @@ pub fn evaluate_path_from_month(
         let effective_spending =
             runner.monthly_spending_with_income(month, balance, base_spending, income);
         let lump_sum = cashflows.lump_sum_by_month[month];
-        runner.record_lump_sum(lump_sum, balance + income - effective_spending);
+        runner.record_planned_flow((income - effective_spending).max(0.0), balance);
+        runner.record_planned_flow(lump_sum, balance + income - effective_spending);
         balance += income - effective_spending + lump_sum;
         if balance < 0.0 {
             cumulative_shortfall += -balance;

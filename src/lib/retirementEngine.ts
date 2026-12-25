@@ -171,11 +171,12 @@ class WithdrawalRunner {
 	}
 
 	/**
-	 * Moves the reference balance with a planned lump sum so the next review does not read it
-	 * as market drift. `balance` is the portfolio just before the lump sum. An inflow is added
-	 * in full; an outflow scales the reference by the share of the portfolio that remains.
+	 * Moves the reference balance with a planned flow (saved surplus income or a lump sum) so
+	 * the next review does not read it as market drift. `balance` is the portfolio just before
+	 * the flow. An inflow is added in full; an outflow scales the reference by the share of the
+	 * portfolio that remains.
 	 */
-	recordLumpSum(amount: number, balance: number): void {
+	recordPlannedFlow(amount: number, balance: number): void {
 		if (this.referenceBalance <= 0) return;
 		if (amount >= 0) {
 			this.referenceBalance += amount;
@@ -959,7 +960,8 @@ export function evaluatePathFromMonth(
 
 		const effectiveSpending = runner.monthlySpending(month, balance, baseSpending, income);
 		const lumpSum = cashflows.lumpSumByMonth[month];
-		runner.recordLumpSum(lumpSum, balance + income - effectiveSpending);
+		runner.recordPlannedFlow(Math.max(0, income - effectiveSpending), balance);
+		runner.recordPlannedFlow(lumpSum, balance + income - effectiveSpending);
 		balance += income - effectiveSpending + lumpSum;
 		if (balance < 0) {
 			cumulativeShortfall += -balance;

@@ -123,7 +123,8 @@ policy in the first month with a portfolio withdrawal and a positive balance. A 
 stores that month's balance, not its withdrawal rate. A rate taken there is misleading: a
 pension without indexation opens the gap by a few euros at first, which forced cuts to the
 floor, and a lump sum due in or after that month made the rate look very high, which raised
-spending to the ceiling. Planned lump sums move the reference balance with them.
+spending to the ceiling. Planned lump sums and surplus income saved after the start move the
+reference balance with them.
 
 **Still open:** plans that draw on the portfolio from the first retirement month keep the
 rate rule and their previous results. There, bridge income just below planned spending still

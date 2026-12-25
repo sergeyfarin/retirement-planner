@@ -189,7 +189,7 @@ fn guardrails_do_not_read_a_planned_lump_sum_as_market_drift() {
         for month in 12..=12 + delay {
             runner.monthly_spending(month, 50_000.0, 3_000.0);
         }
-        runner.record_lump_sum(1_000_000.0, 47_000.0);
+        runner.record_planned_flow(1_000_000.0, 47_000.0);
         for month in 13 + delay..72 {
             assert_eq!(
                 runner.monthly_spending(month, 1_047_000.0, 3_000.0),
@@ -207,13 +207,45 @@ fn guardrails_do_not_read_a_planned_lump_sum_as_market_drift() {
 }
 
 #[test]
+fn guardrails_do_not_read_saved_surplus_income_as_market_growth() {
+    // Income covers the plan for a year, stops for a year, then covers it again while 40,000
+    // a year is saved, and finally stops for good.
+    let months = 96;
+    let mut cashflows = empty_cashflows(months);
+    for month in 0..months {
+        cashflows.monthly_real_spending_flow[month] = 3_000.0;
+        cashflows.monthly_real_income_flow[month] = match month {
+            0..12 => 3_000.0,
+            24..84 => 3_000.0 + 40_000.0 / 12.0,
+            _ => 0.0,
+        };
+    }
+    let result = evaluate_path(
+        &flat_tape(months, 0.0, 0.0),
+        &cashflows,
+        100_000.0,
+        months,
+        &strategy("guardrails"),
+        0,
+        0.0,
+        0.0,
+        None,
+        true,
+    );
+    // The reference is 100,000 plus 200,000 saved. At the review in month 84 the portfolio
+    // holds 264,000, which is inside the band, so spending stays at the planned 36,000.
+    assert_close(result.balances[83], 264_000.0, 1e-6);
+    assert_close(result.balances[95], 228_000.0, 1e-6);
+}
+
+#[test]
 fn guardrails_scale_the_reference_by_a_planned_outflow() {
     let mut runner = WithdrawalRunner::new(&strategy("guardrails"), 0);
     runner.monthly_spending_with_income(0, 500_000.0, 3_000.0, 3_500.0);
     runner.monthly_spending(1, 500_000.0, 3_000.0);
     // Half of an 800,000 portfolio is spent on a house: the reference becomes 250,000, so
     // 400,000 is as far above it as 800,000 was above 500,000 and spending still rises.
-    runner.record_lump_sum(-400_000.0, 800_000.0);
+    runner.record_planned_flow(-400_000.0, 800_000.0);
     assert_close(
         runner.monthly_spending(12, 400_000.0, 3_000.0),
         3_300.0,
