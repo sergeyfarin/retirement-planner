@@ -106,6 +106,33 @@ strangers at the tool, and none of them were tracked as TODO items.
 
 These bias current results **materially pessimistic** and should land before new features.
 
+### ✅ 0.29 Income covering the plan broke `guardrails` (M) — fixed 2026-12-23
+
+Three failures shared one cause: the policy was reviewed, or anchored, in months without a
+portfolio withdrawal.
+
+- Income covering the plan in the first retirement month stored a zero reference rate, which
+  disabled the guardrails for the rest of the plan.
+- Income above `spendingCeiling` × planned spending drove the multiplier to 0, so spending
+  fell to the floor when that income ended, whatever the balance.
+- Income exactly at the ceiling divided zero by zero. TypeScript returned `NaN` and counted
+  the path as a success; Rust fell to the floor as above.
+
+Both engines now leave the policy state unchanged while income covers the plan, and start the
+policy in the first month with a portfolio withdrawal and a positive balance. A late start
+stores that month's balance, not its withdrawal rate. A rate taken there is misleading: a
+pension without indexation opens the gap by a few euros at first, which forced cuts to the
+floor, and a lump sum due in or after that month made the rate look very high, which raised
+spending to the ceiling. Planned lump sums and surplus income saved after the start move the
+reference balance with them.
+
+**Still open:** plans that draw on the portfolio from the first retirement month keep the
+rate rule and their previous results. There, bridge income just below planned spending still
+anchors the rate near zero and forces cuts to the floor once the bridge ends, and planned
+income changes and lump sums still move the measured rate as if markets had moved. Using the
+reference balance everywhere would fix that, but it changes results for every plan whose
+income changes after retirement, so it needs a deliberate decision.
+
 ### ✅ 0.28 `guardrails` consumed surplus income instead of investing it (M) — fixed 2026-08-06
 
 Before the fix, `WithdrawalRunner` ended the guardrails branch with `.max(income)`

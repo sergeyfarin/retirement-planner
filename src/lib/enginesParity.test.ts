@@ -364,6 +364,138 @@ const scenarios: Array<{
 				inflationAdjusted: true
 			}
 		]
+	},
+	{
+		name: 'guardrails anchor after covering income ends',
+		input: baseInput({
+			retirementAge: CURRENT_AGE,
+			currentSavings: 600_000,
+			withdrawalStrategy: { kind: 'guardrails' }
+		}),
+		retireMonth: 0,
+		spendingPeriods: [
+			{
+				id: 'sp-living',
+				label: 'Living',
+				fromAge: CURRENT_AGE,
+				toAge: UNTIL_AGE,
+				yearlyAmount: 40_000,
+				inflationAdjusted: true
+			}
+		],
+		incomeSources: [
+			{
+				id: 'is-bridge',
+				label: 'Bridge',
+				fromAge: CURRENT_AGE,
+				toAge: CURRENT_AGE + 5,
+				yearlyAmount: 45_000,
+				inflationAdjusted: true
+			}
+		]
+	},
+	{
+		name: 'guardrails skip reviews while income equals the ceiling',
+		input: baseInput({
+			retirementAge: CURRENT_AGE,
+			currentSavings: 600_000,
+			withdrawalStrategy: { kind: 'guardrails' }
+		}),
+		retireMonth: 0,
+		spendingPeriods: [
+			{
+				id: 'sp-living',
+				label: 'Living',
+				fromAge: CURRENT_AGE,
+				toAge: UNTIL_AGE,
+				yearlyAmount: 40_000,
+				inflationAdjusted: true
+			}
+		],
+		incomeSources: [
+			{
+				id: 'is-bridge',
+				label: 'Bridge',
+				fromAge: CURRENT_AGE + 2,
+				toAge: CURRENT_AGE + 5,
+				yearlyAmount: 56_000,
+				inflationAdjusted: true
+			}
+		]
+	},
+	{
+		name: 'guardrails with a pension that loses value to inflation',
+		input: baseInput({
+			retirementAge: CURRENT_AGE,
+			currentSavings: 600_000,
+			withdrawalStrategy: { kind: 'guardrails' }
+		}),
+		retireMonth: 0,
+		spendingPeriods: [
+			{
+				id: 'sp-living',
+				label: 'Living',
+				fromAge: CURRENT_AGE,
+				toAge: UNTIL_AGE,
+				yearlyAmount: 40_000,
+				inflationAdjusted: true
+			}
+		],
+		incomeSources: [
+			{
+				id: 'is-pension',
+				label: 'Pension',
+				fromAge: CURRENT_AGE,
+				toAge: UNTIL_AGE,
+				yearlyAmount: 41_000,
+				inflationAdjusted: false
+			}
+		]
+	},
+	{
+		name: 'guardrails with income that covers the plan again after a gap',
+		input: baseInput({
+			retirementAge: CURRENT_AGE,
+			currentSavings: 150_000,
+			withdrawalStrategy: { kind: 'guardrails' }
+		}),
+		retireMonth: 0,
+		spendingPeriods: [
+			{
+				id: 'sp-living',
+				label: 'Living',
+				fromAge: CURRENT_AGE,
+				toAge: UNTIL_AGE,
+				yearlyAmount: 40_000,
+				inflationAdjusted: true
+			}
+		],
+		incomeSources: [
+			{
+				id: 'is-bridge',
+				label: 'Bridge',
+				fromAge: CURRENT_AGE,
+				toAge: CURRENT_AGE + 2,
+				yearlyAmount: 41_000,
+				inflationAdjusted: true
+			},
+			{
+				id: 'is-second',
+				label: 'Second income',
+				fromAge: CURRENT_AGE + 3,
+				toAge: CURRENT_AGE + 10,
+				yearlyAmount: 80_000,
+				inflationAdjusted: true
+			},
+			{
+				id: 'is-pension',
+				label: 'Pension',
+				fromAge: CURRENT_AGE + 10,
+				toAge: UNTIL_AGE,
+				yearlyAmount: 20_000,
+				inflationAdjusted: true
+			}
+		]
 	}
 ];
 
