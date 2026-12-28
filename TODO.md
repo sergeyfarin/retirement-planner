@@ -129,9 +129,36 @@ reference balance with them.
 **Still open:** plans that draw on the portfolio from the first retirement month keep the
 rate rule and their previous results. There, bridge income just below planned spending still
 anchors the rate near zero and forces cuts to the floor once the bridge ends, and planned
-income changes and lump sums still move the measured rate as if markets had moved. Using the
-reference balance everywhere would fix that, but it changes results for every plan whose
-income changes after retirement, so it needs a deliberate decision.
+income changes and lump sums still move the measured rate as if markets had moved.
+
+**Measured 2026-12-27: do not use the reference balance for every plan.** It helps when the
+need for savings grows after retirement and hurts when a pension or lump sum arrives later,
+because planned drawdown before that counts as overspending. Eleven plans were run through
+the TypeScript engine on identical paths (historical mode, 5,000 paths, seed 42, 32k planned
+spending, to age 90). Seven are shown below for EUR: median delivered spending as a share of planned
+spending, with average years below 80% of plan in brackets. USD moved the same way.
+
+| Plan                                     | Rate rule (current) | Reference balance | Average need |
+| ---------------------------------------- | ------------------- | ----------------- | ------------ |
+| App default: retire at 62, pension at 67 | 127% (0.2)          | 105% (1.5)        | 111% (0.9)   |
+| Retire at 55, pension at 67              | 102% (5.0)          | 89% (10.1)        | 95% (7.1)    |
+| Retire at 62, 200k lump sum at 75        | 103% (1.7)          | 84% (9.7)         | 92% (5.8)    |
+| Retire at 67 with an indexed pension     | 92% (4.1)           | 92% (4.1)         | 92% (4.1)    |
+| Retire at 67, pension without indexation | 84% (8.0)           | 93% (4.1)         | 90% (5.2)    |
+| Retire at 55, 20k part-time income to 60 | 81% (17.0)          | 90% (9.6)         | 92% (8.2)    |
+| Retire at 55, 31.9k bridge income to 60  | 69% (27.8)          | 95% (7.0)         | 95% (6.6)    |
+
+Success was at least 99% under all three rules, so the difference is in spending, not
+depletion. The P95 target moves too: 412k, 330k and 342k for the app default.
+
+"Average need" is a rough prototype that divides the average remaining planned withdrawal
+(net of income and lump sums) by the balance. It equals the rate rule when the plan never
+changes and mostly fixes the bridge case, but still spends less than the rate rule when a
+pension starts later. Comparing the total remaining need instead was not pursued: it also spends
+down towards the end of the plan and lowered success to as little as 39%.
+
+**Still open:** whether bridge and part-time plans justify the average-need rule. It needs its
+own design, including how to project income without indexation, and a separate change.
 
 ### ✅ 0.28 `guardrails` consumed surplus income instead of investing it (M) — fixed 2026-08-06
 
