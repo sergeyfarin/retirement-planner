@@ -240,6 +240,54 @@ export function blendPortfolioMetrics(
 	return { mean, std, skewness, kurtosis };
 }
 
+/**
+ * Calendar-year inflation compounded from the monthly series that the joint bootstrap
+ * samples, so the planner can display the inflation it simulates on the same annual basis
+ * as the historical return moments. Partial years at either end are left out. Empty when
+ * any month lacks inflation, since the joint bootstrap is then inactive.
+ */
+export function buildHistoricalAnnualInflation(
+	historicalMarketData: HistoricalMarketDataset | null,
+	currencyCode: CurrencyCode
+): number[] {
+	const rows = historicalMarketData?.regions?.[currencyCode]?.monthlySeries;
+	if (!Array.isArray(rows)) return [];
+
+	const years = new Map<string, { growth: number; months: number }>();
+	for (const row of rows) {
+		if (typeof row.inflation !== 'number' || !Number.isFinite(row.inflation)) return [];
+		const label = row.month.slice(0, 4);
+		const year = years.get(label) ?? { growth: 1, months: 0 };
+		years.set(label, { growth: year.growth * (1 + row.inflation), months: year.months + 1 });
+	}
+	return [...years.values()].filter((year) => year.months === 12).map((year) => year.growth - 1);
+}
+
+/**
+ * Skewness and kurtosis of nominal return minus inflation, treating the two as independent.
+ * Each series counts in proportion to its own volatility, so calm but skewed inflation
+ * barely changes the shape of a volatile portfolio's return.
+ */
+export function estimateRealReturnShape(
+	nominal: { std: number; skewness: number; kurtosis: number },
+	inflation: { std: number; skewness: number; kurtosis: number }
+): { skewness: number; kurtosis: number } {
+	const variance = nominal.std ** 2 + inflation.std ** 2;
+	if (variance <= 1e-18) return { skewness: 0, kurtosis: 3 };
+	return {
+		skewness:
+			(nominal.skewness * nominal.std ** 3 - inflation.skewness * inflation.std ** 3) /
+			variance ** 1.5,
+		kurtosis: Math.max(
+			1,
+			3 +
+				((nominal.kurtosis - 3) * nominal.std ** 4 +
+					(inflation.kurtosis - 3) * inflation.std ** 4) /
+					variance ** 2
+		)
+	};
+}
+
 export function summarizeSeriesDistribution(values: number[]): {
 	mean: number;
 	std: number;
