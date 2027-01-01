@@ -4,9 +4,27 @@
  * separators occur, the last one is the decimal separator.
  *
  * Ambiguous values such as `1.000` intentionally follow the common financial
- * convention and mean one thousand. Enter `1` or `1.0` for a decimal value.
+ * convention and mean one thousand. Use `parseLocalizedDecimal` for quantities that are
+ * never entered in thousands.
  */
 export function parseLocalizedNumber(value: string): number | null {
+	return parseNumber(value, true);
+}
+
+/**
+ * Parse a rate, ratio or age. A single separator is always the decimal separator, so
+ * `3.125` and `3,125` both mean three and an eighth.
+ */
+export function parseLocalizedDecimal(value: string): number | null {
+	return parseNumber(value, false);
+}
+
+/** Parse a percentage, with or without its `%` sign, into percentage points. */
+export function parseLocalizedPercent(value: string): number | null {
+	return parseLocalizedDecimal(String(value).replace(/\s*%\s*$/, ''));
+}
+
+function parseNumber(value: string, groupsOfThree: boolean): number | null {
 	let source = String(value)
 		.trim()
 		.replace(/[\s\u00a0']/g, '');
@@ -39,7 +57,8 @@ export function parseLocalizedNumber(value: string): number | null {
 			const parts = source.split(separator);
 			if (parts.some((part) => !/^\d+$/.test(part))) return null;
 			if (parts.length > 2 && !parts.slice(1).every((part) => part.length === 3)) return null;
-			const looksGrouped = parts.length > 2 || (parts[1].length === 3 && parts[0] !== '0');
+			const looksGrouped =
+				parts.length > 2 || (groupsOfThree && parts[1].length === 3 && parts[0] !== '0');
 			normalized = looksGrouped ? parts.join('') : `${parts[0]}.${parts.slice(1).join('')}`;
 		}
 	}

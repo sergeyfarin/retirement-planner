@@ -138,6 +138,39 @@ describe('RetirementPlanner share-link restoration', () => {
 	});
 });
 
+describe('RetirementPlanner number entry', () => {
+	function enter(field: HTMLInputElement, value: string): void {
+		field.value = value;
+		field.dispatchEvent(new Event('change', { bubbles: true }));
+	}
+
+	it.each([
+		['1.375', 1.38],
+		['1,375', 1.38],
+		['0.6%', 0.6]
+	])('reads %s in a percent field as a percentage', async (entered, shown) => {
+		const { container } = await render(RetirementPlanner);
+		const fee = fieldInRowLabelled(container, 'Annual fees');
+
+		enter(fee, entered);
+
+		await vi.waitFor(() => expect(numericValue(fee)).toBe(shown));
+		expect(fee.validity.valid).toBe(true);
+	});
+
+	it('keeps three decimals in ages and thousands groups in money fields', async () => {
+		const { container } = await render(RetirementPlanner);
+		const retireAge = fieldInLabel(container, 'Retire at');
+		const savings = fieldInLabel(container, 'Portfolio');
+
+		enter(retireAge, '62.125');
+		enter(savings, '250.000');
+
+		await vi.waitFor(() => expect(numericValue(savings)).toBe(250_000));
+		expect(Number(retireAge.value)).toBe(62.125);
+	});
+});
+
 describe('RetirementPlanner currency switching', () => {
 	it('retranslates currency-region buttons when the language changes', async () => {
 		const { container } = await render(RetirementPlanner);

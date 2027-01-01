@@ -48,7 +48,11 @@
 	import LanguageSwitcher from './components/LanguageSwitcher.svelte';
 	import { m } from './paraglide/messages';
 	import { applyLocale, currentLocale, type Locale } from './i18n.svelte';
-	import { parseLocalizedNumber } from './numberInput';
+	import {
+		parseLocalizedDecimal,
+		parseLocalizedNumber,
+		parseLocalizedPercent
+	} from './numberInput';
 	import './retirement.css';
 
 	// ─── Types ──────────────────────────────────────────────────────────────────
@@ -740,9 +744,10 @@
 		(n: number) => `${selectedCurrency.symbol}\u00A0${fmtHoverCompactValue(n)}`
 	);
 
-	function numFromEvent(e: Event, fallback: number): number {
+	/** Money and counts, where `120.000` means 120 thousand. */
+	function numFromEvent(e: Event, fallback: number, parse = parseLocalizedNumber): number {
 		const element = e.target as HTMLInputElement;
-		const value = parseLocalizedNumber(element.value);
+		const value = parse(element.value);
 		if (value !== null) {
 			element.setCustomValidity('');
 			return value;
@@ -752,8 +757,13 @@
 		return fallback;
 	}
 
+	/** Ages and distribution parameters, which are never entered in thousands. */
+	function decimalFromEvent(e: Event, fallback: number): number {
+		return numFromEvent(e, fallback, parseLocalizedDecimal);
+	}
+
 	function decimalFromPercentEvent(e: Event, fallback: number): number {
-		return numFromEvent(e, fallback * 100) / 100;
+		return numFromEvent(e, fallback * 100, parseLocalizedPercent) / 100;
 	}
 
 	function fmtPercentInput(decimal: number, decimals = 2): string {
@@ -2167,6 +2177,7 @@
 			bind:realReturnCdfEl
 			{fmtNum}
 			{numFromEvent}
+			{decimalFromEvent}
 			{decimalFromPercentEvent}
 			{fmtPercentInputSig3}
 			{fmtPercentDisplay}

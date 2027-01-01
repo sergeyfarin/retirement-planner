@@ -46,6 +46,7 @@
 
 		fmtNum,
 		numFromEvent,
+		decimalFromEvent,
 		decimalFromPercentEvent,
 		fmtPercentInputSig3,
 		fmtPercentDisplay,
@@ -105,6 +106,7 @@
 
 		fmtNum: (value: number, decimals?: number) => string;
 		numFromEvent: (e: Event, fallback: number) => number;
+		decimalFromEvent: (e: Event, fallback: number) => number;
 		decimalFromPercentEvent: (e: Event, fallback: number) => number;
 		fmtPercentInputSig3: (value: number) => string;
 		fmtPercentDisplay: (value: number, decimals?: number) => string;
@@ -247,7 +249,7 @@
 					title={alreadyRetired ? m.field_retire_disabled_title() : ''}
 					value={input.retirementAge}
 					onchange={(e) => {
-						input.retirementAge = numFromEvent(e, input.retirementAge);
+						input.retirementAge = decimalFromEvent(e, input.retirementAge);
 					}}
 				/>
 			</label>
@@ -810,7 +812,7 @@
 								inputmode="decimal"
 								value={fmtNum(investmentMetrics.stockSkew, 2)}
 								onchange={(e) => {
-									parametricMetrics.stockSkew = numFromEvent(e, parametricMetrics.stockSkew);
+									parametricMetrics.stockSkew = decimalFromEvent(e, parametricMetrics.stockSkew);
 									onInvestmentMetricChange();
 								}}
 								disabled={input.simulationMode === 'historical' && !input.historicalMomentTargeting}
@@ -822,7 +824,7 @@
 								inputmode="decimal"
 								value={fmtNum(investmentMetrics.stockKurt, 2)}
 								onchange={(e) => {
-									parametricMetrics.stockKurt = numFromEvent(e, parametricMetrics.stockKurt);
+									parametricMetrics.stockKurt = decimalFromEvent(e, parametricMetrics.stockKurt);
 									onInvestmentMetricChange();
 								}}
 								disabled={input.simulationMode === 'historical' && !input.historicalMomentTargeting}
@@ -889,7 +891,7 @@
 								inputmode="decimal"
 								value={fmtNum(investmentMetrics.bondSkew, 2)}
 								onchange={(e) => {
-									parametricMetrics.bondSkew = numFromEvent(e, parametricMetrics.bondSkew);
+									parametricMetrics.bondSkew = decimalFromEvent(e, parametricMetrics.bondSkew);
 									onInvestmentMetricChange();
 								}}
 								disabled={input.simulationMode === 'historical' && !input.historicalMomentTargeting}
@@ -901,7 +903,7 @@
 								inputmode="decimal"
 								value={fmtNum(investmentMetrics.bondKurt, 2)}
 								onchange={(e) => {
-									parametricMetrics.bondKurt = numFromEvent(e, parametricMetrics.bondKurt);
+									parametricMetrics.bondKurt = decimalFromEvent(e, parametricMetrics.bondKurt);
 									onInvestmentMetricChange();
 								}}
 								disabled={input.simulationMode === 'historical' && !input.historicalMomentTargeting}
@@ -968,7 +970,7 @@
 								inputmode="decimal"
 								value={fmtNum(investmentMetrics.bankSkew, 2)}
 								onchange={(e) => {
-									parametricMetrics.bankSkew = numFromEvent(e, parametricMetrics.bankSkew);
+									parametricMetrics.bankSkew = decimalFromEvent(e, parametricMetrics.bankSkew);
 									onInvestmentMetricChange();
 								}}
 								disabled={input.simulationMode === 'historical' && !input.historicalMomentTargeting}
@@ -980,7 +982,7 @@
 								inputmode="decimal"
 								value={fmtNum(investmentMetrics.bankKurt, 2)}
 								onchange={(e) => {
-									parametricMetrics.bankKurt = numFromEvent(e, parametricMetrics.bankKurt);
+									parametricMetrics.bankKurt = decimalFromEvent(e, parametricMetrics.bankKurt);
 									onInvestmentMetricChange();
 								}}
 								disabled={input.simulationMode === 'historical' && !input.historicalMomentTargeting}
@@ -1006,7 +1008,7 @@
 								value={fmtNum(input.equityBondCorrelation, 2)}
 								onchange={(e) => {
 									input.equityBondCorrelation = clamp(
-										numFromEvent(e, input.equityBondCorrelation),
+										decimalFromEvent(e, input.equityBondCorrelation),
 										-1,
 										1
 									);
@@ -1095,7 +1097,7 @@
 								inputmode="decimal"
 								value={fmtNum(input.inflationSkewness, 2)}
 								onchange={(e) => {
-									parametricInflationSkewness = numFromEvent(e, parametricInflationSkewness);
+									parametricInflationSkewness = decimalFromEvent(e, parametricInflationSkewness);
 									onInflationMetricChange();
 								}}
 								disabled={input.simulationMode === 'historical' && !input.historicalMomentTargeting}
@@ -1109,7 +1111,7 @@
 								onchange={(e) => {
 									parametricInflationKurtosis = Math.max(
 										1,
-										numFromEvent(e, parametricInflationKurtosis)
+										decimalFromEvent(e, parametricInflationKurtosis)
 									);
 									onInflationMetricChange();
 								}}
