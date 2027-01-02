@@ -49,11 +49,14 @@ fn draw_annual_return(annual_history: &[f64], rng: &mut RandomSource) -> f64 {
     annual_history[random_idx.min(annual_history.len().saturating_sub(1))]
 }
 
-fn build_bootstrap_history(
-    input: &RetirementInput,
-    rng: &mut RandomSource,
-    years: u32,
-) -> Vec<f64> {
+/// Years in the generated Parametric history. Every path draws from it, so its sampling
+/// error shifts all paths of a run together and more simulations cannot average it out.
+/// This size keeps that error below the sampling error of the largest default run.
+const PARAMETRIC_HISTORY_YEARS: usize = 20_000;
+
+/// Generates independent years from the growth/crisis mixture. The order carries no
+/// information, because paths draw single years from the result.
+fn build_bootstrap_history(input: &RetirementInput, rng: &mut RandomSource) -> Vec<f64> {
     let stay_growth = crate::engine::clamp_transition_probability(input.regime_model.stay_growth);
     let stay_crisis = crate::engine::clamp_transition_probability(input.regime_model.stay_crisis);
     let growth_mean = input.regime_model.growth_mean;
@@ -63,13 +66,10 @@ fn build_bootstrap_history(
     let return_df = student_t_degrees_from_kurtosis(input.return_kurtosis);
     let skew_shift = input.return_skewness.clamp(-2.0, 2.0) * 0.12;
 
-    let mut series = Vec::with_capacity(years as usize);
-    let mut state = initial_regime_state(stay_growth, stay_crisis, rng);
+    let mut series = Vec::with_capacity(PARAMETRIC_HISTORY_YEARS);
 
-    for year in 0..years {
-        if year > 0 {
-            state = transition_regime_state(state, stay_growth, stay_crisis, rng);
-        }
+    for _ in 0..PARAMETRIC_HISTORY_YEARS {
+        let state = initial_regime_state(stay_growth, stay_crisis, rng);
         let mean = if state == 0 { growth_mean } else { crisis_mean };
         let std = if state == 0 { growth_std } else { crisis_std };
         let annual_return =
@@ -95,10 +95,13 @@ fn summarize_return_moments(values: &[f64]) -> ReturnMoments {
     let variance = values.iter().map(|&v| (v - mean).powi(2)).sum::<f64>() / n;
     let std_dev = variance.max(0.0).sqrt();
 
-    let geometric_mean = values
+    // Summed logs rather than a running product, which overflows on the long Parametric history.
+    let geometric_mean = (values
         .iter()
-        .fold(1.0, |prod, &v| prod * (1.0 + v).max(0.0001))
-        .powf(1.0 / n)
+        .map(|&v| (1.0 + v).max(0.0001).ln())
+        .sum::<f64>()
+        / n)
+        .exp()
         - 1.0;
 
     if std_dev <= 1e-9 {
@@ -178,7 +181,7 @@ pub fn run_monte_carlo_simulation(
         }
     }
     if bootstrap_history.is_empty() {
-        bootstrap_history = build_bootstrap_history(input, &mut rng, 120);
+        bootstrap_history = build_bootstrap_history(input, &mut rng);
     }
 
     let annual_history_len = bootstrap_history.len() as f64;

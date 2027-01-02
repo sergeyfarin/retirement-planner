@@ -153,6 +153,28 @@ fn parametric_paths_do_not_overweight_the_growth_pool() {
 }
 
 #[test]
+fn parametric_history_shape_does_not_depend_on_the_seed() {
+    // Every path draws from this history. At 120 years its kurtosis varied about twofold
+    // between seeds, which moved success rates by more than the sampling error.
+    let mut input = base_input();
+    let (mut skewness, mut kurtosis) = (Vec::new(), Vec::new());
+    for seed in 1..=6 {
+        input.seed = Some(f64::from(seed));
+        let moments = run_monte_carlo_simulation(&input, &[], &[], &[], 12, 12, None)
+            .stats
+            .return_moments;
+        skewness.push(moments.skewness);
+        kurtosis.push(moments.kurtosis);
+    }
+    let range = |values: &[f64]| {
+        values.iter().copied().fold(f64::MIN, f64::max)
+            - values.iter().copied().fold(f64::MAX, f64::min)
+    };
+    assert!(range(&skewness) < 0.15, "skewness by seed: {skewness:?}");
+    assert!(range(&kurtosis) < 0.6, "kurtosis by seed: {kurtosis:?}");
+}
+
+#[test]
 fn parametric_spread_grows_with_the_square_root_of_the_horizon() {
     // Independent years: the annualized spread of log wealth equals the log volatility
     // implied by the request at every horizon. Carrying regimes between years used to widen
