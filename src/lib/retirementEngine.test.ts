@@ -284,6 +284,18 @@ describe('parametric calibration pool', () => {
 		}
 	);
 
+	it('generates a history whose shape does not depend on the seed', () => {
+		// Every path draws from this history. At 120 years its kurtosis varied about twofold
+		// between seeds, which moved success rates by more than the sampling error.
+		const shapes = [1, 2, 3, 4, 5, 6].map(
+			(seed) =>
+				runMonteCarloSimulation(parametricInput(seed), [], [], [], 12, 12).stats.returnMoments
+		);
+		const range = (values: number[]) => Math.max(...values) - Math.min(...values);
+		expect(range(shapes.map((shape) => shape.skewness))).toBeLessThan(0.15);
+		expect(range(shapes.map((shape) => shape.kurtosis))).toBeLessThan(0.6);
+	});
+
 	it('does not reweight the calibration pool above the requested return', () => {
 		for (const seed of [1, 3, 5]) {
 			const input = {

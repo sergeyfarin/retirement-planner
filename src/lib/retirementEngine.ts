@@ -643,7 +643,18 @@ function monthlyReturnsToAnnualSeries(monthlyReturns: number[]): number[] {
 	return annual;
 }
 
-function buildBootstrapHistory(input: RetirementInput, rng: RandomSource, years = 120): number[] {
+/**
+ * Years in the generated Parametric history. Every path draws from it, so its sampling
+ * error shifts all paths of a run together and more simulations cannot average it out.
+ * This size keeps that error below the sampling error of the largest default run.
+ */
+const PARAMETRIC_HISTORY_YEARS = 20_000;
+
+/**
+ * Generates independent years from the growth/crisis mixture. The order carries no
+ * information, because paths draw single years from the result.
+ */
+function buildBootstrapHistory(input: RetirementInput, rng: RandomSource): number[] {
 	const stayGrowth = clampTransitionProbability(input.regimeModel.stayGrowth);
 	const stayCrisis = clampTransitionProbability(input.regimeModel.stayCrisis);
 	const growthMean = input.regimeModel.growthMean;
@@ -654,12 +665,8 @@ function buildBootstrapHistory(input: RetirementInput, rng: RandomSource, years 
 	const skewShift = Math.max(-2, Math.min(2, input.returnSkewness)) * 0.12;
 
 	const series: number[] = [];
-	let state: 0 | 1 = initialRegimeState(stayGrowth, stayCrisis, rng);
-
-	for (let year = 0; year < years; year++) {
-		if (year > 0) {
-			state = transitionRegimeState(state, stayGrowth, stayCrisis, rng);
-		}
+	for (let year = 0; year < PARAMETRIC_HISTORY_YEARS; year++) {
+		const state = initialRegimeState(stayGrowth, stayCrisis, rng);
 		const mean = state === 0 ? growthMean : crisisMean;
 		const std = state === 0 ? growthStd : crisisStd;
 		const annualReturn = clampAnnualReturn(mean + std * (drawStudentT(returnDf, rng) + skewShift));
@@ -679,11 +686,9 @@ function summarizeReturnMoments(values: number[]): SummaryStats['returnMoments']
 	const variance = values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / n;
 	const stdDev = Math.sqrt(Math.max(0, variance));
 
+	// Summed logs rather than a running product, which overflows on the long Parametric history.
 	const geometricMean =
-		Math.pow(
-			values.reduce((product, value) => product * Math.max(0.0001, 1 + value), 1),
-			1 / n
-		) - 1;
+		Math.exp(values.reduce((sum, value) => sum + Math.log(Math.max(0.0001, 1 + value)), 0) / n) - 1;
 
 	if (stdDev <= 1e-9) {
 		return { arithmeticMean: mean, geometricMean, stdDev: 0, skewness: 0, kurtosis: 3 };
@@ -1478,7 +1483,7 @@ export function runMonteCarloSimulation(
 		input.historicalAnnualReturns &&
 		input.historicalAnnualReturns.length >= 25
 			? input.historicalAnnualReturns
-			: buildBootstrapHistory(input, rng, 120);
+			: buildBootstrapHistory(input, rng);
 	const annualHistoryMoments = summarizeMeanStd(bootstrapHistory);
 	const effectiveAnnualHistory = useHistoricalBootstrap
 		? (input.historicalMomentTargeting

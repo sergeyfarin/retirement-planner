@@ -392,10 +392,10 @@ not Monte Carlo sampling noise.
 
 **Mode C — Parametric (no historical data / parametric mode selected):**
 
-- `buildBootstrapHistory()` generates a synthetic 120-year annual return series using:
+- `buildBootstrapHistory()` generates 20,000 synthetic annual returns, independently of each other, using:
   - Student-t draws (degrees of freedom from kurtosis: $df = 4 + 6/\kappa_{excess}$)
   - Skewness shift term
-  - Regime-switching mean/std
+  - Growth or crisis mean/std, chosen with the stationary probabilities of §4.1
 - The finite synthetic pool is affine-targeted to the requested annual mean and
   volatility. This retains the generated tails while preventing one pool's sampling error
   from becoming a fixed return-level offset shared by every simulation path.
@@ -410,6 +410,13 @@ not Monte Carlo sampling noise.
 > effective 5.01% solely because of the seed's one calibration draw. Parametric effective
 > mean and volatility now match the request (apart from safety-clamp effects at extreme
 > inputs); the seed continues to control ordering and higher moments.
+
+> **Fixed 2027-01-02 ([#28](https://github.com/sergeyfarin/retirement-planner/issues/28)).**
+> The shared history had 120 years. Its mean and volatility matched the request, but its
+> tails differed between seeds, and running more simulations did not reduce that error. At
+> 20,000 years, success rates in the tested plan vary between seeds no more than sampling
+> error alone explains. Regression tests in both engines check that the history's skewness
+> and kurtosis are stable across seeds.
 
 > **Fixed 2027-01-02 ([#27](https://github.com/sergeyfarin/retirement-planner/issues/27)).**
 > Years used to be drawn from separate growth and crisis pools selected by a Markov chain.
@@ -890,7 +897,7 @@ would name a year that has already passed.
 
 - **`RandomSource`** struct in `calculations.rs` wraps either `mulberry32` (when `seed` is provided) or thread-local random
 - **Box-Muller** transform for normal draws, with spare cache **encapsulated per instance** (no global mutable state)
-- **Student-t** generation via ratio of normal to chi-squared (only used in `buildBootstrapHistory` — 120 draws per run, not in the hot loop); the resulting pool is moment-targeted before reuse
+- **Student-t** generation via ratio of normal to chi-squared (only used in `buildBootstrapHistory` — 20,000 draws per Parametric run, not in the hot loop); the resulting pool is moment-targeted before reuse
 - When `seed` is set, a given engine and simulation count are deterministic and reproducible.
   The TypeScript and Rust engines consume the same seeded stream only up to Rust's 5,000-path
   reservoir threshold; above it, Rust's reservoir-replacement draws advance its stream and
