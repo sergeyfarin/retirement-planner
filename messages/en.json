@@ -136,7 +136,7 @@
 	"mode_historical_adjusted": "Historical (with Adjustments)",
 	"mode_historical_adjusted_title": "The same real market history, rescaled to return targets you choose. Keeps history's shape — the crashes, recoveries and clustering — while sliding average return and volatility to your numbers. Use it to ask 'what if returns are worse than the past?'. Trade-off: inflation reverts to a modelled draw, so the return/inflation link is lost.",
 	"mode_parametric": "Parametric (User Inputs)",
-	"mode_parametric_title": "Uses no historical data. Returns are generated from a statistical model built only from the numbers you enter, via a two-state growth/crisis regime switcher with fat-tailed draws. Most flexible and least anchored to reality — for exploring hypothetical markets rather than planning against history.",
+	"mode_parametric_title": "Uses no historical data. Returns are generated from a statistical model built only from the numbers you enter, as a mix of growth and crisis years with fat-tailed draws. Each year is drawn independently of the one before. Most flexible and least anchored to reality — for exploring hypothetical markets rather than planning against history.",
 
 	"context_parametric_strong": "Uses no historical data.",
 	"context_parametric_rest": "Returns are generated from a statistical model built only from the numbers you enter below. Most flexible, least anchored to what markets actually did.",

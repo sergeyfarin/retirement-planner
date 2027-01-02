@@ -136,7 +136,7 @@
 	"mode_historical_adjusted": "Historique (ajusté)",
 	"mode_historical_adjusted_title": "La même histoire réelle des marchés, réétalonnée sur les cibles de rendement que vous choisissez. Conserve la forme de l'histoire — krachs, reprises et regroupements — tout en déplaçant rendement moyen et volatilité vers vos chiffres. Permet de demander « et si les rendements étaient pires que par le passé ? ». Contrepartie : l'inflation redevient un tirage modélisé et le lien rendement/inflation est perdu.",
 	"mode_parametric": "Paramétrique (saisies)",
-	"mode_parametric_title": "N'utilise aucune donnée historique. Les rendements proviennent d'un modèle statistique bâti uniquement sur vos chiffres, via un commutateur de régimes croissance/crise à deux états et des tirages à queues épaisses. Le plus souple et le moins ancré dans la réalité — pour explorer des marchés hypothétiques plutôt que planifier face à l'histoire.",
+	"mode_parametric_title": "N'utilise aucune donnée historique. Les rendements proviennent d'un modèle statistique bâti uniquement sur vos chiffres, sous forme d'un mélange d'années de croissance et de crise avec des tirages à queues épaisses. Chaque année est tirée indépendamment de la précédente. Le plus souple et le moins ancré dans la réalité — pour explorer des marchés hypothétiques plutôt que planifier face à l'histoire.",
 
 	"context_parametric_strong": "N'utilise aucune donnée historique.",
 	"context_parametric_rest": "Les rendements proviennent d'un modèle statistique bâti uniquement sur les chiffres saisis ci-dessous. Le plus souple, le moins ancré dans ce que les marchés ont vraiment fait.",

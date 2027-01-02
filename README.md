@@ -261,13 +261,13 @@ Initial state is drawn from the stationary distribution. Default USD values: $p_
 
 ### 4.2 Regime Detection (Historical Calibration)
 
-When historical returns are available (≥ 25 annual or ≥ 120 monthly observations), regimes are detected empirically:
+When at least 120 monthly historical returns are available, regimes are detected empirically:
 
 1. Compute long-run mean $\mu$ and standard deviation $\sigma$
-2. Crisis threshold: $\mu - 0.65\sigma$ (annual) or $\mu - 0.75\sigma$ (monthly)
+2. Crisis threshold: $\mu - 0.75\sigma$
 3. A period is labelled crisis if:
    - Its return falls below the crisis threshold, **or**
-   - Rolling 3-year (annual) / 6-month (monthly) volatility exceeds $1.15\sigma$ (annual) / $1.2\sigma$ (monthly)
+   - Rolling 6-month volatility exceeds $1.2\sigma$
 4. Single non-crisis periods sandwiched between two crises are reclassified as crisis (gap-filling)
 5. Markov stay-probabilities are estimated by counting consecutive same-state transitions
 
@@ -283,7 +283,7 @@ explicitly here and in the UI:
 | --------------------------------- | ------------------------------------------------ | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
 | **Historical Data Sampling**      | Mode A block bootstrap of real months            | **Taken from history** — the assumption table is read-only                    | Joint: read from the _same real month_ as the return (§5.3 Mode A)                               | You want the most faithful replay of what markets actually did                                    |
 | **Historical (with Adjustments)** | Mode A block bootstrap of the _same_ real months | **Your targets** — the sampled series is affine-shifted to your mean/σ (§4.4) | Falls back to the modelled parametric draw, because the shift breaks the month-for-month pairing | You want history's _shape_ but different average returns — "what if the next 30 years are worse?" |
-| **Parametric (User Inputs)**      | Mode C — no historical data at all               | Your inputs, via the regime-switching generator                               | Modelled parametric draw                                                                         | You want a purely hypothetical market                                                             |
+| **Parametric (User Inputs)**      | Mode C — no historical data at all               | Your inputs, as a mix of growth and crisis years drawn independently          | Modelled parametric draw                                                                         | You want a purely hypothetical market                                                             |
 
 The "Use 2025–2026 yields" preset (§4.4.1) switches to **Historical (with Adjustments)**,
 because anchoring returns to current yields is exactly a moment-targeting operation.
@@ -362,7 +362,8 @@ not Monte Carlo sampling noise.
 
 **Mode B — Annual Bootstrap with Intra-Year Spread (fallback when monthly data unavailable):**
 
-- Every 12 months, a historical annual return $r_a$ is drawn from the regime pool
+- Every 12 months, a historical annual return $r_a$ is drawn from the whole annual
+  history, independently of the previous year
 - The year is then **spread across its 12 months** rather than held at one constant rate.
   Each month draws a Cornish-Fisher shaped multiplicative shock $f_i = 1 + \sigma_m z'_i$,
   and the twelve shocks are renormalised to unit geometric mean:
@@ -375,10 +376,7 @@ not Monte Carlo sampling noise.
   year moves.
   $$
 
-- Annual return-pool selection uses an annual-frequency Markov chain estimated from the
-  detected annual labels. Inflation keeps a separate monthly chain derived from the input
-  template; mixing those chains would either reweight the return pools or apply annual
-  persistence at monthly frequency.
+- Inflation keeps a separate monthly chain derived from the input template.
 
 > **Fixed 2026-07-21 (TODO 0.7).** Mode B previously repeated one constant monthly rate
 > for all twelve months, so a path that dipped below zero mid-year and recovered by
@@ -399,14 +397,12 @@ not Monte Carlo sampling noise.
   - Skewness shift term
   - Regime-switching mean/std
 - The finite synthetic pool is affine-targeted to the requested annual mean and
-  volatility before it is split into regime pools. This retains the generated ordering,
-  tails and regime clustering while preventing one pool's sampling error from becoming a
-  fixed return-level offset shared by every simulation path.
-- Annual pool selection uses transition probabilities estimated from those same detected
-  labels, so its stationary weights remain consistent with the growth/crisis split. The
-  sampled annual return is then spread across twelve months without an additional regime
-  shock; it is already regime-conditioned, and a second overlay would double-count the
-  crisis effect and invalidate the calibrated moments.
+  volatility. This retains the generated tails while preventing one pool's sampling error
+  from becoming a fixed return-level offset shared by every simulation path.
+- Each simulated year is drawn from that pool independently of the previous year, then
+  spread across twelve months as in Mode B. The annualized spread of long-horizon wealth
+  therefore matches the requested volatility. Parametric mode does not model good or bad
+  periods that last several years.
 
 > **Fixed 2026-07-26.** Previously the 120-year pool was used as drawn. Its mean error
 > (about $\sigma/\sqrt{120}$, or 1.4pp at 15% volatility) was frozen across the entire run
@@ -415,13 +411,14 @@ not Monte Carlo sampling noise.
 > mean and volatility now match the request (apart from safety-clamp effects at extreme
 > inputs); the seed continues to control ordering and higher moments.
 
-> **Fixed 2026-07-26.** Pool targeting alone did not guarantee that generated paths kept
-> those moments: detected labels could put 30% of the pool in crisis while the unrelated
-> template chain selected crisis only 18% of the time. In a measured 7.00% pool this
-> reweighting implied a 9.06% sampled arithmetic return. Annual pool selection now estimates
-> its chain from the pool's own labels, independently of the monthly inflation chain, and
-> the redundant parametric crisis overlay has been removed. Regression tests measure
-> generated wealth-path CAGR across seeds rather than only inspecting the source pool.
+> **Fixed 2027-01-02 ([#27](https://github.com/sergeyfarin/retirement-planner/issues/27)).**
+> Years used to be drawn from separate growth and crisis pools selected by a Markov chain.
+> Good and bad years clustered, which widened the 30-year spread of log wealth to 17.7% a
+> year for the default EUR portfolio against the 11.2% requested. Annual portfolio returns
+> in the shipped data show no such clustering: their lag-1 autocorrelation is between −0.03
+> and −0.06 in all four regions. Independent draws give 11.4%. In the tested plan (retiring
+> at 55), Parametric success rose by about 4–8 percentage points and the P95 target fell by
+> about 19–25%. Regression tests in both engines check the spread after 10 and 30 years.
 
 ### 4.4 Moment Targeting (Optional)
 
@@ -650,7 +647,7 @@ Where:
   estimates that chain from the return series. The weighted average of the two
   regime means equals the configured inflation mean before the monthly draw and clamp.
 - In the annual-return modes (annual-only historical fallback and Parametric), the
-  annual return pool and monthly inflation use independently sampled regime chains.
+  annual returns are drawn independently of the monthly inflation regime chain.
   High inflation and poor returns can coincide by chance. The inflation spread
   changes inflation within its own regimes and leaves that chance association intact.
 - The spread cap limits the contribution from differences between regime means. The
@@ -937,7 +934,7 @@ reservoir threshold ([#13](https://github.com/sergeyfarin/retirement-planner/iss
 | Spending strategy (fixed / guardrails / percent-of-portfolio)                                                                | Fixed default is conservative                                                                                                                                           | Adaptive strategies available (§5.1.1), added 2026-07-20                                                                                                                                            |
 | Split fee/tax costs                                                                                                          | Improved                                                                                                                                                                | More interpretable than single drag                                                                                                                                                                 |
 | Monthly time step                                                                                                            | Good                                                                                                                                                                    | Sufficient for retirement horizon                                                                                                                                                                   |
-| Two regimes (Growth/Crisis)                                                                                                  | **Contributes nothing measurable in Mode A**                                                                                                                            | Clustering comes from the block bootstrap; regime layer is near-vacuous once unbiased (§4.3, TODO 0.12). Still drives Mode C's parametric generator                                                 |
+| Two regimes (Growth/Crisis)                                                                                                  | **Contributes nothing measurable in Mode A**                                                                                                                            | Clustering comes from the block bootstrap; regime layer is near-vacuous once unbiased (§4.3, TODO 0.12). Still shapes the mix of years in Mode C                                                    |
 | Historical bootstrap for calibration                                                                                         | Good                                                                                                                                                                    | Data-driven, adapts to region                                                                                                                                                                       |
 | Variance-preserving regime decomposition                                                                                     | Good                                                                                                                                                                    | Total σ is preserved exactly                                                                                                                                                                        |
 | Return clamping (−95% to +120% annual)                                                                                       | Conservative                                                                                                                                                            | Prevents simulation blow-ups                                                                                                                                                                        |

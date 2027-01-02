@@ -136,7 +136,7 @@
 	"mode_historical_adjusted": "Storico (con adattamenti)",
 	"mode_historical_adjusted_title": "La stessa storia reale dei mercati, riscalata sugli obiettivi di rendimento che scegli. Mantiene la forma della storia — crolli, riprese e raggruppamenti — spostando rendimento medio e volatilità sui tuoi numeri. Serve a chiedersi «e se i rendimenti fossero peggiori del passato?». In cambio, l'inflazione torna a un'estrazione modellata e il legame rendimento/inflazione si perde.",
 	"mode_parametric": "Parametrico (dati propri)",
-	"mode_parametric_title": "Non usa dati storici. I rendimenti nascono da un modello statistico costruito solo sui numeri che inserisci, tramite un commutatore di regimi crescita/crisi a due stati con code spesse. Il più flessibile e il meno ancorato alla realtà: per esplorare mercati ipotetici più che per pianificare rispetto alla storia.",
+	"mode_parametric_title": "Non usa dati storici. I rendimenti nascono da un modello statistico costruito solo sui numeri che inserisci, come un misto di anni di crescita e di crisi con code spesse. Ogni anno è estratto indipendentemente dal precedente. Il più flessibile e il meno ancorato alla realtà: per esplorare mercati ipotetici più che per pianificare rispetto alla storia.",
 
 	"context_parametric_strong": "Non usa dati storici.",
 	"context_parametric_rest": "I rendimenti nascono da un modello statistico costruito solo sui numeri che inserisci qui sotto. Il più flessibile, il meno ancorato a ciò che i mercati hanno davvero fatto.",

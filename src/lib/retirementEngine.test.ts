@@ -14,7 +14,6 @@ import {
 	buildCashflowArrays,
 	buildSequenceRiskSummary,
 	monthlyTargetsForAnnualMoments,
-	detectRegimes,
 	drawCornishFisherScore,
 	evaluatePath,
 	findRequiredCapitalAtMonth,
@@ -180,15 +179,6 @@ describe('retirementEngine cashflow boundaries', () => {
 });
 
 describe('retirementEngine stochastic helpers', () => {
-	it('detects crisis periods in a synthetic annual series', () => {
-		const annualReturns = [0.12, 0.1, 0.09, -0.28, -0.2, 0.03, 0.08, -0.25, -0.18, 0.07, 0.09];
-		const labels = detectRegimes(annualReturns);
-		expect(labels.length).toBe(annualReturns.length);
-		expect(labels[3]).toBe(1);
-		expect(labels[4]).toBe(1);
-		expect(labels[7]).toBe(1);
-	});
-
 	describe('drawCornishFisherScore', () => {
 		it('should generate arrays with approximate target moments', () => {
 			const rng = createRandomSource(10101);
@@ -258,7 +248,43 @@ describe('parametric calibration pool', () => {
 		}
 	});
 
-	it('does not reweight detected regime pools above the requested return', () => {
+	it.each([7, 21, 42])(
+		'keeps long-horizon spread at the requested volatility (seed %i)',
+		(seed) => {
+			// Independent years: the annualized spread of log wealth equals the log volatility
+			// implied by the request at every horizon. Carrying regimes between years used to
+			// widen it as the horizon grew, while every annual moment still matched.
+			for (const years of [10, 30]) {
+				const input = {
+					...parametricInput(seed),
+					currentSavings: 1_000_000,
+					simulateUntilAge: 40 + years,
+					inflationMean: 0,
+					inflationVariability: 0,
+					simulations: 3000
+				};
+				const months = years * 12;
+				const { percentiles } = runMonteCarloSimulation(
+					input,
+					[],
+					[],
+					[],
+					months,
+					months
+				).simulation;
+				const spread =
+					Math.log(percentiles.p90[months - 1] / percentiles.p10[months - 1]) /
+					(2 * 1.2816) /
+					Math.sqrt(years);
+				const requested = Math.sqrt(
+					Math.log(1 + (input.returnVariability / (1 + input.meanReturn)) ** 2)
+				);
+				expect(Math.abs(spread / requested - 1)).toBeLessThan(0.15);
+			}
+		}
+	);
+
+	it('does not reweight the calibration pool above the requested return', () => {
 		for (const seed of [1, 3, 5]) {
 			const input = {
 				...parametricInput(seed),

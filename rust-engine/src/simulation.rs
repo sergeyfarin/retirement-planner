@@ -6,9 +6,9 @@ use crate::engine::{
     student_t_degrees_from_kurtosis, transition_regime_state,
 };
 use crate::engine2::{
-    PathTape, apply_moment_targeting, bootstrap_indices_by_regime_monthly,
-    bootstrap_pool_by_regime, build_cashflow_arrays, detect_regimes, detect_regimes_monthly,
-    estimate_markov_stay_probabilities, evaluate_path, monthly_returns_to_annual_series,
+    PathTape, apply_moment_targeting, bootstrap_indices_by_regime_monthly, build_cashflow_arrays,
+    detect_regimes_monthly, estimate_markov_stay_probabilities, evaluate_path,
+    monthly_returns_to_annual_series,
 };
 use crate::stats::{
     build_ruin_surface, build_sequence_risk_summary, find_coast_age,
@@ -39,6 +39,14 @@ fn schedule_aware_swr_target(
         required = (gap_at(month) + required) / (1.0 + monthly_rate);
     }
     required
+}
+
+/// Draws one year's return. Years are independent, so the spread of long-horizon outcomes
+/// follows the requested annual volatility. Carrying a growth/crisis state from year to year
+/// added positive correlation between years that the shipped regional histories do not show.
+fn draw_annual_return(annual_history: &[f64], rng: &mut RandomSource) -> f64 {
+    let random_idx = (rng.random() * annual_history.len() as f64).floor() as usize;
+    annual_history[random_idx.min(annual_history.len().saturating_sub(1))]
 }
 
 fn build_bootstrap_history(
@@ -276,14 +284,6 @@ pub fn run_monte_carlo_simulation(
                 use_monthly_calibration && series.len() == effective_monthly_history.len()
             });
 
-    let annual_detected_regimes = detect_regimes(&effective_annual_history);
-    let annual_regime_bootstrap_pool =
-        bootstrap_pool_by_regime(&effective_annual_history, &annual_detected_regimes);
-    // Estimate annual transitions from the labels that formed these pools. Reusing the
-    // input template can assign a different stationary crisis share and reweight the two
-    // pool means away from the calibrated unconditional mean.
-    let annual_markov = estimate_markov_stay_probabilities(&annual_detected_regimes);
-
     let monthly_detected_regimes = if use_monthly_calibration {
         detect_regimes_monthly(&effective_monthly_history)
     } else {
@@ -373,7 +373,6 @@ pub fn run_monte_carlo_simulation(
 
     for sim in 0..sim_count {
         let mut regime_state = initial_regime_state(monthly_markov.0, monthly_markov.1, &mut rng);
-        let mut annual_regime_state = 0;
         let mut tape = PathTape {
             asset_returns: vec![0.0; months_usize],
             inflation_rates: vec![0.0; months_usize],
@@ -389,15 +388,8 @@ pub fn run_monte_carlo_simulation(
         // sampled annual return (see spread_annual_return_across_months).
         let mut annual_mode_months = [0.0_f64; 12];
         if !use_monthly_calibration {
-            annual_regime_state = initial_regime_state(annual_markov.0, annual_markov.1, &mut rng);
-            let pool = if annual_regime_state == 0 {
-                &annual_regime_bootstrap_pool.growth
-            } else {
-                &annual_regime_bootstrap_pool.crisis
-            };
-            let random_idx = (rng.random() * pool.len() as f64).floor() as usize;
             annual_mode_months = spread_annual_return_across_months(
-                pool[random_idx.min(pool.len().saturating_sub(1))],
+                draw_annual_return(&effective_annual_history, &mut rng),
                 target_monthly_std,
                 input.return_skewness,
                 input.return_kurtosis,
@@ -445,20 +437,8 @@ pub fn run_monte_carlo_simulation(
                 block_remaining -= 1;
             } else {
                 if m > 0 && m % 12 == 0 {
-                    annual_regime_state = transition_regime_state(
-                        annual_regime_state,
-                        annual_markov.0,
-                        annual_markov.1,
-                        &mut rng,
-                    );
-                    let pool = if annual_regime_state == 0 {
-                        &annual_regime_bootstrap_pool.growth
-                    } else {
-                        &annual_regime_bootstrap_pool.crisis
-                    };
-                    let random_idx = (rng.random() * pool.len() as f64).floor() as usize;
                     annual_mode_months = spread_annual_return_across_months(
-                        pool[random_idx.min(pool.len().saturating_sub(1))],
+                        draw_annual_return(&effective_annual_history, &mut rng),
                         target_monthly_std,
                         input.return_skewness,
                         input.return_kurtosis,

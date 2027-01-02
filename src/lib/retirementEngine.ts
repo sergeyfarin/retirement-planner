@@ -545,36 +545,6 @@ function applyMomentTargeting(
 	return targetMean + normalized * safeTargetStd;
 }
 
-export function detectRegimes(annualReturns: number[]): Array<0 | 1> {
-	const mean =
-		annualReturns.reduce((sum, value) => sum + value, 0) / Math.max(1, annualReturns.length);
-	const variance =
-		annualReturns.reduce((sum, value) => sum + (value - mean) ** 2, 0) /
-		Math.max(1, annualReturns.length);
-	const stdDev = Math.sqrt(Math.max(0, variance));
-	const crisisThreshold = mean - 0.65 * stdDev;
-
-	const labels: Array<0 | 1> = annualReturns.map((value, index) => {
-		const start = Math.max(0, index - 2);
-		const window = annualReturns.slice(start, index + 1);
-		const windowMean = window.reduce((sum, item) => sum + item, 0) / Math.max(1, window.length);
-		const windowVariance =
-			window.reduce((sum, item) => sum + (item - windowMean) ** 2, 0) / Math.max(1, window.length);
-		const rollingStd = Math.sqrt(Math.max(0, windowVariance));
-		const crisisByReturn = value <= crisisThreshold;
-		const crisisByVolatility = rollingStd >= stdDev * 1.15;
-		return crisisByReturn || crisisByVolatility ? 1 : 0;
-	});
-
-	for (let index = 1; index < labels.length - 1; index++) {
-		if (labels[index] === 0 && labels[index - 1] === 1 && labels[index + 1] === 1) {
-			labels[index] = 1;
-		}
-	}
-
-	return labels;
-}
-
 function detectRegimesMonthly(monthlyReturns: number[]): Array<0 | 1> {
 	const mean =
 		monthlyReturns.reduce((sum, value) => sum + value, 0) / Math.max(1, monthlyReturns.length);
@@ -603,31 +573,6 @@ function detectRegimesMonthly(monthlyReturns: number[]): Array<0 | 1> {
 	}
 
 	return labels;
-}
-
-function bootstrapPoolByRegime(
-	annualReturns: number[],
-	labels: Array<0 | 1>
-): { growth: number[]; crisis: number[] } {
-	const growth: number[] = [];
-	const crisis: number[] = [];
-
-	for (let index = 0; index < annualReturns.length; index++) {
-		if (labels[index] === 1) {
-			crisis.push(annualReturns[index]);
-		} else {
-			growth.push(annualReturns[index]);
-		}
-	}
-
-	const fallbackGrowth = growth.length > 0 ? growth : [...annualReturns];
-	const fallbackCrisis =
-		crisis.length > 0
-			? crisis
-			: [...annualReturns]
-					.sort((a, b) => a - b)
-					.slice(0, Math.max(4, Math.floor(annualReturns.length * 0.35)));
-	return { growth: fallbackGrowth, crisis: fallbackCrisis };
 }
 
 function bootstrapIndicesByRegimeMonthly(
@@ -1592,15 +1537,6 @@ export function runMonteCarloSimulation(
 			? input.historicalMonthlyInflation
 			: null;
 
-	const annualDetectedRegimes = detectRegimes(effectiveAnnualHistory);
-	const annualRegimeBootstrapPool = bootstrapPoolByRegime(
-		effectiveAnnualHistory,
-		annualDetectedRegimes
-	);
-	// Annual-mode returns must use transitions estimated from the same labels that split
-	// the annual pools. Using the input template here can give the chain a different
-	// stationary crisis share from the pools and therefore change their combined mean.
-	const annualMarkov = estimateMarkovStayProbabilities(annualDetectedRegimes);
 	const monthlyDetectedRegimes = useMonthlyCalibration
 		? detectRegimesMonthly(effectiveMonthlyHistory)
 		: [];
@@ -1659,6 +1595,11 @@ export function runMonteCarloSimulation(
 		? Math.max(1, Math.floor(requestedBlockLength))
 		: 6;
 	const progressUpdateInterval = Math.max(10, Math.floor(simCount / 100));
+	// Years are drawn independently, so the spread of long-horizon outcomes follows the
+	// requested annual volatility. Carrying a growth/crisis state from year to year added
+	// positive correlation between years that the shipped regional histories do not show.
+	const drawAnnualReturn = () =>
+		effectiveAnnualHistory[Math.floor(rng.random() * effectiveAnnualHistory.length)];
 
 	for (let sim = 0; sim < simCount; sim++) {
 		if (onProgress && sim > 0 && sim % progressUpdateInterval === 0) {
@@ -1669,7 +1610,6 @@ export function runMonteCarloSimulation(
 			monthlyMarkov.stayCrisis,
 			rng
 		);
-		let annualRegimeState: 0 | 1 = 0;
 		const tape: PathTape = {
 			assetReturns: new Float64Array(months),
 			inflationRates: new Float64Array(months)
@@ -1683,13 +1623,8 @@ export function runMonteCarloSimulation(
 		// sampled annual return (see spreadAnnualReturnAcrossMonths).
 		let annualModeMonths: number[] = new Array(12).fill(0);
 		if (!useMonthlyCalibration) {
-			annualRegimeState = initialRegimeState(annualMarkov.stayGrowth, annualMarkov.stayCrisis, rng);
-			const startPool =
-				annualRegimeState === 0
-					? annualRegimeBootstrapPool.growth
-					: annualRegimeBootstrapPool.crisis;
 			annualModeMonths = spreadAnnualReturnAcrossMonths(
-				startPool[Math.floor(rng.random() * startPool.length)],
+				drawAnnualReturn(),
 				targetMonthlyStd,
 				input.returnSkewness,
 				input.returnKurtosis,
@@ -1728,18 +1663,8 @@ export function runMonteCarloSimulation(
 				blockRemaining--;
 			} else {
 				if (m > 0 && m % 12 === 0) {
-					annualRegimeState = transitionRegimeState(
-						annualRegimeState,
-						annualMarkov.stayGrowth,
-						annualMarkov.stayCrisis,
-						rng
-					);
-					const regimePool =
-						annualRegimeState === 0
-							? annualRegimeBootstrapPool.growth
-							: annualRegimeBootstrapPool.crisis;
 					annualModeMonths = spreadAnnualReturnAcrossMonths(
-						regimePool[Math.floor(rng.random() * regimePool.length)],
+						drawAnnualReturn(),
 						targetMonthlyStd,
 						input.returnSkewness,
 						input.returnKurtosis,

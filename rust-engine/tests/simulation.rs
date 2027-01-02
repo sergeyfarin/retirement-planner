@@ -153,6 +153,42 @@ fn parametric_paths_do_not_overweight_the_growth_pool() {
 }
 
 #[test]
+fn parametric_spread_grows_with_the_square_root_of_the_horizon() {
+    // Independent years: the annualized spread of log wealth equals the log volatility
+    // implied by the request at every horizon. Carrying regimes between years used to widen
+    // it as the horizon grew, while every annual moment still matched.
+    for seed in [7.0, 21.0, 42.0] {
+        for years in [10.0_f64, 30.0] {
+            let mut input = base_input();
+            input.simulation_mode = Some("parametric".to_string());
+            input.historical_annual_returns = None;
+            input.mean_return = 0.07;
+            input.return_variability = 0.15;
+            input.current_savings = 1_000_000.0;
+            input.inflation_mean = 0.0;
+            input.inflation_variability = 0.0;
+            input.annual_fee_percent = 0.0;
+            input.tax_on_gains_percent = 0.0;
+            input.simulations = 3000.0;
+            input.seed = Some(seed);
+
+            let months = (years * 12.0) as u32;
+            let result = run_monte_carlo_simulation(&input, &[], &[], &[], months, months, None);
+            let percentiles = &result.simulation.percentiles;
+            let last = percentiles.p90.len() - 1;
+            let spread = (percentiles.p90[last] / percentiles.p10[last]).ln()
+                / (2.0 * 1.2816)
+                / years.sqrt();
+            let requested = (1.0 + (0.15_f64 / 1.07).powi(2)).ln().sqrt();
+            assert!(
+                (spread / requested - 1.0).abs() < 0.15,
+                "seed {seed}, {years} years: spread {spread:.4} against requested {requested:.4}"
+            );
+        }
+    }
+}
+
+#[test]
 fn output_series_have_the_requested_shape() {
     let plan = plan();
     let result = run(&plan);

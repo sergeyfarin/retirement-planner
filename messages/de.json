@@ -136,7 +136,7 @@
 	"mode_historical_adjusted": "Historisch (angepasst)",
 	"mode_historical_adjusted_title": "Dieselbe echte Marktgeschichte, skaliert auf von Ihnen gewählte Rendite-Zielwerte. Behält die Gestalt der Historie — Crashs, Erholungen, Häufungen — und verschiebt zugleich Durchschnittsrendite und Volatilität auf Ihre Werte. Damit lässt sich fragen: „Was, wenn die Renditen schlechter ausfallen als in der Vergangenheit?“ Nachteil: Die Inflation wird wieder modelliert gezogen, die Verknüpfung Rendite/Inflation entfällt.",
 	"mode_parametric": "Parametrisch (Eingaben)",
-	"mode_parametric_title": "Nutzt keine historischen Daten. Renditen entstehen aus einem statistischen Modell, das allein auf Ihren Eingaben beruht: ein Zwei-Zustands-Regimewechsel (Wachstum/Krise) mit fettschwänzigen Ziehungen. Am flexibelsten und am wenigsten an der Realität verankert — geeignet zum Erkunden hypothetischer Märkte statt zur Planung gegen die Historie.",
+	"mode_parametric_title": "Nutzt keine historischen Daten. Renditen entstehen aus einem statistischen Modell, das allein auf Ihren Eingaben beruht: eine Mischung aus Wachstums- und Krisenjahren mit fettschwänzigen Ziehungen. Jedes Jahr wird unabhängig vom vorherigen gezogen. Am flexibelsten und am wenigsten an der Realität verankert — geeignet zum Erkunden hypothetischer Märkte statt zur Planung gegen die Historie.",
 
 	"context_parametric_strong": "Nutzt keine historischen Daten.",
 	"context_parametric_rest": "Renditen entstehen aus einem statistischen Modell, das allein auf den Zahlen beruht, die Sie unten eingeben. Am flexibelsten, am wenigsten an tatsächlichen Marktverläufen verankert.",
