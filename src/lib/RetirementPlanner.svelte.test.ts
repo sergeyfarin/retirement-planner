@@ -171,6 +171,29 @@ describe('RetirementPlanner number entry', () => {
 	});
 });
 
+describe('RetirementPlanner historical inflation', () => {
+	it.each([
+		['WORLD', 3.79],
+		['USD', 3.79],
+		['GBP', 5.14],
+		['EUR', 2.81]
+	])('shows the sampled inflation for %s', async (currency, expected) => {
+		seatShareLink({ v: 1, c: currency, m: 'historical', t: 0, i: {} });
+		const { container } = await render(RetirementPlanner);
+		const field = fieldInRowLabelled(container, 'Inflation');
+		await vi.waitFor(() => expect(numericValue(field)).toBe(expected), { timeout: 20_000 });
+		expect(field.disabled).toBe(true);
+	});
+
+	it('keeps the editable assumption when returns are adjusted', async () => {
+		seatShareLink({ v: 1, c: 'GBP', m: 'historical', t: 1, i: {} });
+		const { container } = await render(RetirementPlanner);
+		const field = fieldInRowLabelled(container, 'Inflation');
+		await vi.waitFor(() => expect(numericValue(field)).toBe(3.2), { timeout: 20_000 });
+		expect(field.disabled).toBe(false);
+	});
+});
+
 describe('RetirementPlanner currency switching', () => {
 	it('retranslates currency-region buttons when the language changes', async () => {
 		const { container } = await render(RetirementPlanner);

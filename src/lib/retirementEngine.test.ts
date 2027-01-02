@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
 	blendPortfolioMetrics,
 	buildCurrentConditionsMetrics,
+	buildHistoricalAnnualInflation,
+	buildPortfolioHistoricalMonthlySeries,
 	createRandomSource,
+	estimateRealReturnShape,
+	summarizeSeriesDistribution,
 	type HistoricalMarketDataset
 } from './calculations';
 import {
@@ -1342,6 +1346,117 @@ describe('joint return/inflation bootstrap', () => {
 		const withoutSeries = runMonteCarloSimulation(input(false), spending, [], [], months, 0);
 		const result = runMonteCarloSimulation(misaligned, spending, [], [], months, 0);
 		expect(result.stats.finalMedian).toBeCloseTo(withoutSeries.stats.finalMedian, 6);
+	});
+});
+
+describe('historical inflation shown matches the inflation simulated', () => {
+	const dataset = JSON.parse(
+		readFileSync(join(process.cwd(), 'static', 'assets', 'historical-market-data.json'), 'utf8')
+	) as HistoricalMarketDataset;
+	const years = 30;
+
+	it.each(['WORLD', 'USD', 'GBP', 'EUR'] as const)('%s', (region) => {
+		const shown = summarizeSeriesDistribution(buildHistoricalAnnualInflation(dataset, region));
+		const { inflation } = buildPortfolioHistoricalMonthlySeries(dataset, region, {
+			stocks: 1,
+			bonds: 0,
+			bank: 0
+		});
+		expect(inflation.length).toBeGreaterThan(120);
+
+		// With zero returns and no cash flows, real wealth is exactly 1 / price index.
+		const result = runMonteCarloSimulation(
+			{
+				currentAge: 60,
+				retirementAge: 60,
+				simulateUntilAge: 60 + years,
+				currentSavings: 1_000_000,
+				meanReturn: 0,
+				returnVariability: 0,
+				returnSkewness: 0,
+				returnKurtosis: 3,
+				equityBondCorrelation: 0,
+				inflationMean: shown.mean,
+				inflationVariability: shown.std,
+				inflationSkewness: shown.skewness,
+				inflationKurtosis: shown.kurtosis,
+				annualFeePercent: 0,
+				taxOnGainsPercent: 0,
+				safeWithdrawalRate: 0.04,
+				simulations: 2000,
+				seed: 30,
+				blockLength: 6,
+				regimeModel: {
+					stayGrowth: 0.92,
+					stayCrisis: 0.68,
+					growthMean: 0,
+					growthStd: 0,
+					crisisMean: 0,
+					crisisStd: 0
+				},
+				historicalMonthlyReturns: inflation.map(() => 0),
+				historicalMonthlyInflation: inflation
+			},
+			[],
+			[],
+			[],
+			years * 12,
+			0
+		);
+		const simulatedRate = (1_000_000 / result.stats.finalMedian) ** (1 / years) - 1;
+		const shownGeometricRate = shown.mean - shown.std ** 2 / 2;
+		expect(Math.abs(simulatedRate - shownGeometricRate)).toBeLessThan(0.002);
+	});
+
+	it('compounds full calendar years and ignores partial ones', () => {
+		const row = (month: string, inflation?: number) => ({
+			month,
+			equity: 0,
+			bond: 0,
+			cash: 0,
+			inflation
+		});
+		const fullYear = Array.from({ length: 12 }, (_, i) =>
+			row(`2001-${String(i + 1).padStart(2, '0')}`, 0.01)
+		);
+		const withRows = (monthlySeries: unknown[]) =>
+			({ regions: { USD: { monthlySeries } } }) as unknown as HistoricalMarketDataset;
+
+		const annual = buildHistoricalAnnualInflation(
+			withRows([row('2000-12', 0.5), ...fullYear, row('2002-01', 0.5)]),
+			'USD'
+		);
+		expect(annual).toHaveLength(1);
+		expect(annual[0]).toBeCloseTo(1.01 ** 12 - 1, 12);
+		expect(buildHistoricalAnnualInflation(withRows([...fullYear, row('2002-01')]), 'USD')).toEqual(
+			[]
+		);
+		expect(buildHistoricalAnnualInflation(null, 'USD')).toEqual([]);
+	});
+});
+
+describe('real return shape', () => {
+	const normal = { skewness: 0, kurtosis: 3 };
+
+	it('weights each series by its volatility', () => {
+		const inflation = { std: 0.05, skewness: 2, kurtosis: 7 };
+		const calm = estimateRealReturnShape({ std: 0.15, ...normal }, inflation);
+		// -2 * 0.05^3 / 0.025^1.5 and 3 + 4 * 0.05^4 / 0.025^2
+		expect(calm.skewness).toBeCloseTo(-0.0632, 4);
+		expect(calm.kurtosis).toBeCloseTo(3.04, 6);
+
+		const onlyInflation = estimateRealReturnShape({ std: 0, ...normal }, inflation);
+		expect(onlyInflation.skewness).toBeCloseTo(-2, 9);
+		expect(onlyInflation.kurtosis).toBeCloseTo(7, 9);
+	});
+
+	it('leaves the nominal shape alone when inflation is constant', () => {
+		const shape = estimateRealReturnShape(
+			{ std: 0.15, skewness: -0.4, kurtosis: 4 },
+			{ std: 0, ...normal }
+		);
+		expect(shape.skewness).toBeCloseTo(-0.4, 9);
+		expect(shape.kurtosis).toBeCloseTo(4, 9);
 	});
 });
 

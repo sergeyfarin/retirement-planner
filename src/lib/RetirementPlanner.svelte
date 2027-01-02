@@ -27,6 +27,8 @@
 		blendPortfolioMetrics as calcBlendPortfolioMetrics,
 		buildPortfolioHistoricalMonthlySeries as calcBuildPortfolioHistoricalMonthlySeries,
 		buildCurrentConditionsMetrics as calcBuildCurrentConditionsMetrics,
+		buildHistoricalAnnualInflation as calcBuildHistoricalAnnualInflation,
+		estimateRealReturnShape as calcEstimateRealReturnShape,
 		buildPortfolioHistoricalReturns as calcBuildPortfolioHistoricalReturns,
 		buildRegimeModelFromPortfolio as calcBuildRegimeModelFromPortfolio,
 		clamp,
@@ -674,26 +676,33 @@
 	let parametricInflationSkewness = $state(DEFAULT_SKEWNESS);
 	let parametricInflationKurtosis = $state(DEFAULT_KURTOSIS);
 
-	const activeInflationMean = $derived(
-		input.simulationMode === 'historical' && !input.historicalMomentTargeting
-			? ASSUMPTION_REFERENCES[selectedCurrencyCode].inflationMetric.mean
-			: parametricInflationMean
-	);
-	const activeInflationVariability = $derived(
-		input.simulationMode === 'historical' && !input.historicalMomentTargeting
-			? ASSUMPTION_REFERENCES[selectedCurrencyCode].inflationMetric.std
-			: parametricInflationVariability
-	);
-	const activeInflationSkewness = $derived(
-		input.simulationMode === 'historical' && !input.historicalMomentTargeting
-			? DEFAULT_SKEWNESS
-			: parametricInflationSkewness
-	);
-	const activeInflationKurtosis = $derived(
-		input.simulationMode === 'historical' && !input.historicalMomentTargeting
-			? DEFAULT_KURTOSIS
-			: parametricInflationKurtosis
-	);
+	/**
+	 * Historical mode samples inflation from the same months as returns, so the inflation it
+	 * displays and hands to the engine is summarized from that series. Other modes model
+	 * inflation from the editable assumptions.
+	 */
+	const activeInflation = $derived.by(() => {
+		if (input.simulationMode === 'historical' && !input.historicalMomentTargeting) {
+			const annualInflation = calcBuildHistoricalAnnualInflation(
+				historicalMarketData,
+				selectedCurrencyCode
+			);
+			if (annualInflation.length >= 10) return calcSummarizeSeriesDistribution(annualInflation);
+			const reference = ASSUMPTION_REFERENCES[selectedCurrencyCode].inflationMetric;
+			return {
+				mean: reference.mean,
+				std: reference.std,
+				skewness: DEFAULT_SKEWNESS,
+				kurtosis: DEFAULT_KURTOSIS
+			};
+		}
+		return {
+			mean: parametricInflationMean,
+			std: parametricInflationVariability,
+			skewness: parametricInflationSkewness,
+			kurtosis: parametricInflationKurtosis
+		};
+	});
 
 	function fmtNum(n: number, decimals = 0): string {
 		if (n == null || isNaN(n)) return '0';
@@ -839,10 +848,10 @@
 			returnKurtosis: effectiveKurt,
 			regimeModel,
 			equityBondCorrelation: input.equityBondCorrelation,
-			inflationMean: activeInflationMean,
-			inflationVariability: activeInflationVariability,
-			inflationSkewness: activeInflationSkewness,
-			inflationKurtosis: activeInflationKurtosis,
+			inflationMean: activeInflation.mean,
+			inflationVariability: activeInflation.std,
+			inflationSkewness: activeInflation.skewness,
+			inflationKurtosis: activeInflation.kurtosis,
 			historicalAnnualReturns:
 				historicalAnnualReturns.length >= 10 ? historicalAnnualReturns : undefined,
 			historicalMonthlyReturns:
@@ -1018,10 +1027,10 @@
 			returnSkewness: effectiveSkew,
 			returnKurtosis: effectiveKurt,
 			equityBondCorrelation: effectiveCorrelation,
-			inflationMean: activeInflationMean,
-			inflationVariability: activeInflationVariability,
-			inflationSkewness: activeInflationSkewness,
-			inflationKurtosis: activeInflationKurtosis,
+			inflationMean: activeInflation.mean,
+			inflationVariability: activeInflation.std,
+			inflationSkewness: activeInflation.skewness,
+			inflationKurtosis: activeInflation.kurtosis,
 			regimeModel,
 			historicalAnnualReturns:
 				historicalAnnualReturns.length >= 10 ? historicalAnnualReturns : undefined,
@@ -1100,10 +1109,10 @@
 		parametricInflationKurtosis = DEFAULT_KURTOSIS;
 		input = {
 			...input,
-			inflationMean: activeInflationMean,
-			inflationVariability: activeInflationVariability,
-			inflationSkewness: activeInflationSkewness,
-			inflationKurtosis: activeInflationKurtosis
+			inflationMean: activeInflation.mean,
+			inflationVariability: activeInflation.std,
+			inflationSkewness: activeInflation.skewness,
+			inflationKurtosis: activeInflation.kurtosis
 		};
 	}
 
@@ -1332,9 +1341,19 @@
 	);
 	const portfolioDisplaySkew = $derived(input.returnSkewness);
 	const portfolioDisplayKurt = $derived(input.returnKurtosis);
-	const realReturnSkewEstimate = $derived(input.returnSkewness - input.inflationSkewness);
-	const realReturnKurtEstimate = $derived(
-		Math.max(1, input.returnKurtosis + input.inflationKurtosis - 3)
+	const realReturnShapeEstimate = $derived(
+		calcEstimateRealReturnShape(
+			{
+				std: nominalStdAfterCostsEstimate,
+				skewness: input.returnSkewness,
+				kurtosis: input.returnKurtosis
+			},
+			{
+				std: input.inflationVariability,
+				skewness: input.inflationSkewness,
+				kurtosis: input.inflationKurtosis
+			}
+		)
 	);
 	const realReturnEstimate = $derived(
 		(1 + nominalReturnAfterCostsEstimate) / (1 + input.inflationMean) - 1
@@ -2171,8 +2190,8 @@
 			{portfolioDisplayKurt}
 			{realReturnEstimate}
 			{realReturnStdEstimate}
-			{realReturnSkewEstimate}
-			{realReturnKurtEstimate}
+			realReturnSkewEstimate={realReturnShapeEstimate.skewness}
+			realReturnKurtEstimate={realReturnShapeEstimate.kurtosis}
 			{errorMessage}
 			bind:realReturnCdfEl
 			{fmtNum}

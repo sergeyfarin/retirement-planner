@@ -608,6 +608,11 @@ modes (including Dutch Box 3) remain future work.
 
 ### 5.3 Inflation Model
 
+In unadjusted Historical mode, the assumptions table shows the moments of the sampled CPI
+series, compounded to full calendar years like the historical return moments. The same mean
+is passed to the engines as `inflationMean`, where it sets the expected price index used by
+the SWR-based FI target. The simulated paths take their inflation from the sampled months.
+
 **Mode A — Joint historical bootstrap (default in Historical mode).** When the planner
 supplies `historicalMonthlyInflation` (realized regional CPI change, index-aligned with
 `historicalMonthlyReturns`), each simulated month takes its inflation from the _same
