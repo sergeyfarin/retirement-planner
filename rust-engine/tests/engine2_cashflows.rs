@@ -4,11 +4,10 @@ mod common;
 
 use common::{assert_close, base_input, income, lump_sum, spending};
 use rust_engine::engine2::{
-    apply_moment_targeting, bootstrap_indices_by_regime_monthly, bootstrap_pool_by_regime,
-    build_cashflow_arrays, detect_regimes, detect_regimes_monthly,
-    estimate_markov_stay_probabilities, expected_inflation_index_at_age, income_at_age,
-    monthly_returns_to_annual_series, monthly_targets_for_annual_moments, spending_at_age,
-    split_income_at_age, split_spending_at_age,
+    apply_moment_targeting, bootstrap_indices_by_regime_monthly, build_cashflow_arrays,
+    detect_regimes_monthly, estimate_markov_stay_probabilities, expected_inflation_index_at_age,
+    income_at_age, monthly_returns_to_annual_series, monthly_targets_for_annual_moments,
+    spending_at_age, split_income_at_age, split_spending_at_age,
 };
 
 // ── monthly_targets_for_annual_moments ────────────────────────────────────
@@ -102,38 +101,8 @@ fn moment_targeting_collapses_to_the_target_mean_for_degenerate_inputs() {
 // ── regime detection ──────────────────────────────────────────────────────
 
 #[test]
-fn annual_regime_detection_flags_drawdowns_as_crisis() {
-    let mut returns = vec![0.08; 20];
-    returns[10] = -0.40;
-    returns[11] = -0.25;
-    let labels = detect_regimes(&returns);
-    assert_eq!(labels.len(), returns.len());
-    assert_eq!(labels[10], 1);
-    assert_eq!(labels[11], 1);
-    assert_eq!(labels[0], 0);
-}
-
-#[test]
-fn annual_regime_detection_fills_single_calm_years_between_crises() {
-    // A quiet year surrounded by crisis years is absorbed into the crisis run.
-    let returns = vec![0.08, 0.08, -0.40, 0.09, -0.40, 0.08, 0.08, 0.08];
-    let labels = detect_regimes(&returns);
-    assert_eq!(labels[2], 1);
-    assert_eq!(
-        labels[3], 1,
-        "isolated calm year should be smoothed into the crisis"
-    );
-    assert_eq!(labels[4], 1);
-}
-
-#[test]
 fn regime_detection_handles_empty_and_constant_series() {
-    assert!(detect_regimes(&[]).is_empty());
     assert!(detect_regimes_monthly(&[]).is_empty());
-    // Constant history: dispersion is (numerically) zero, so no year stands out either by
-    // return or by rolling volatility and the whole series is one calm regime.
-    let labels = detect_regimes(&[0.05; 10]);
-    assert_eq!(labels, vec![0; 10]);
     // The monthly detector is on a knife edge for a constant series — the crisis
     // threshold sits within floating-point dust of the value itself — so only require
     // that it labels the whole series consistently, not which way it falls.
@@ -143,8 +112,8 @@ fn regime_detection_handles_empty_and_constant_series() {
 
     // Single observation: nothing to compare against, and the smoothing pass must not
     // index out of bounds.
-    assert_eq!(detect_regimes(&[0.05]).len(), 1);
-    assert_eq!(detect_regimes(&[0.05, -0.4]).len(), 2);
+    assert_eq!(detect_regimes_monthly(&[0.05]).len(), 1);
+    assert_eq!(detect_regimes_monthly(&[0.05, -0.4]).len(), 2);
 }
 
 #[test]
@@ -160,35 +129,6 @@ fn monthly_regime_detection_flags_a_volatile_stretch() {
 }
 
 // ── bootstrap pools ───────────────────────────────────────────────────────
-
-#[test]
-fn annual_pools_partition_the_history_by_label() {
-    let returns = vec![0.10, -0.30, 0.12, -0.25, 0.08];
-    let labels = vec![0, 1, 0, 1, 0];
-    let pools = bootstrap_pool_by_regime(&returns, &labels);
-    assert_eq!(pools.growth, vec![0.10, 0.12, 0.08]);
-    assert_eq!(pools.crisis, vec![-0.30, -0.25]);
-}
-
-#[test]
-fn annual_crisis_pool_falls_back_to_the_worst_years_when_no_crisis_is_labelled() {
-    let returns: Vec<f64> = (0..20).map(|i| i as f64 / 100.0).collect();
-    let labels = vec![0; 20];
-    let pools = bootstrap_pool_by_regime(&returns, &labels);
-    assert_eq!(pools.growth, returns);
-    // max(4, floor(20 × 0.35)) = 7 worst observations.
-    assert_eq!(pools.crisis.len(), 7);
-    assert_eq!(pools.crisis[0], 0.0);
-    assert_eq!(pools.crisis[6], 0.06);
-}
-
-#[test]
-fn annual_growth_pool_falls_back_to_the_whole_history_when_everything_is_crisis() {
-    let returns = vec![-0.3, -0.2, -0.5];
-    let pools = bootstrap_pool_by_regime(&returns, &[1, 1, 1]);
-    assert_eq!(pools.growth, returns);
-    assert_eq!(pools.crisis, returns);
-}
 
 #[test]
 fn monthly_pools_return_indices_not_values() {

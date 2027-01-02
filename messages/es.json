@@ -136,7 +136,7 @@
 	"mode_historical_adjusted": "Histórico (con ajustes)",
 	"mode_historical_adjusted_title": "La misma historia real del mercado, reescalada a los objetivos de rentabilidad que elijas. Conserva la forma de la historia —las caídas, las recuperaciones y su agrupamiento— mientras desplaza la rentabilidad media y la volatilidad a tus cifras. Sirve para preguntar «¿y si las rentabilidades son peores que en el pasado?». A cambio, la inflación vuelve a un sorteo modelizado y se pierde el vínculo rentabilidad/inflación.",
 	"mode_parametric": "Paramétrico (datos propios)",
-	"mode_parametric_title": "No usa datos históricos. Las rentabilidades se generan con un modelo estadístico construido solo con las cifras que introduces, mediante un conmutador de regímenes crecimiento/crisis de dos estados con colas pesadas. El más flexible y el menos anclado a la realidad: para explorar mercados hipotéticos más que para planificar frente a la historia.",
+	"mode_parametric_title": "No usa datos históricos. Las rentabilidades se generan con un modelo estadístico construido solo con las cifras que introduces, como una mezcla de años de crecimiento y de crisis con colas pesadas. Cada año se genera de forma independiente del anterior. El más flexible y el menos anclado a la realidad: para explorar mercados hipotéticos más que para planificar frente a la historia.",
 
 	"context_parametric_strong": "No usa datos históricos.",
 	"context_parametric_rest": "Las rentabilidades se generan con un modelo estadístico construido solo con las cifras que introduces abajo. El más flexible y el menos anclado a lo que hicieron los mercados.",

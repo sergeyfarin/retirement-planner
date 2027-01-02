@@ -136,7 +136,7 @@
 	"mode_historical_adjusted": "Historisch (aangepast)",
 	"mode_historical_adjusted_title": "Dezelfde echte marktgeschiedenis, herschaald naar rendementsdoelen die jij kiest. Behoudt de vorm van de historie — de crashes, herstelperiodes en clustering — terwijl gemiddeld rendement en volatiliteit naar jouw cijfers schuiven. Handig voor de vraag ‘wat als de rendementen slechter zijn dan vroeger?’. Nadeel: de inflatie wordt weer gemodelleerd getrokken, waardoor de koppeling rendement/inflatie verdwijnt.",
 	"mode_parametric": "Parametrisch (eigen invoer)",
-	"mode_parametric_title": "Gebruikt geen historische data. Rendementen komen uit een statistisch model dat alleen op jouw invoer is gebouwd, via een tweetoestands-regimeschakelaar (groei/crisis) met dikke staarten. Het meest flexibel en het minst verankerd in de werkelijkheid — bedoeld om hypothetische markten te verkennen in plaats van tegen de historie te plannen.",
+	"mode_parametric_title": "Gebruikt geen historische data. Rendementen komen uit een statistisch model dat alleen op jouw invoer is gebouwd, als een mix van groei- en crisisjaren met dikke staarten. Elk jaar wordt onafhankelijk van het vorige getrokken. Het meest flexibel en het minst verankerd in de werkelijkheid — bedoeld om hypothetische markten te verkennen in plaats van tegen de historie te plannen.",
 
 	"context_parametric_strong": "Gebruikt geen historische data.",
 	"context_parametric_rest": "Rendementen komen uit een statistisch model dat alleen op de cijfers hieronder is gebouwd. Het meest flexibel, het minst verankerd in wat markten werkelijk deden.",

@@ -136,7 +136,7 @@
 	"mode_historical_adjusted": "Historyczny (skorygowany)",
 	"mode_historical_adjusted_title": "Ta sama rzeczywista historia rynków, przeskalowana do wybranych przez Ciebie celów zwrotu. Zachowuje kształt historii — krachy, odbicia i ich skupianie — przesuwając średni zwrot i zmienność do Twoich liczb. Pozwala zapytać: „a co, jeśli stopy zwrotu będą gorsze niż w przeszłości?”. Kosztem tego inflacja wraca do losowania modelowego, więc związek zwrot/inflacja zanika.",
 	"mode_parametric": "Parametryczny (dane własne)",
-	"mode_parametric_title": "Nie używa danych historycznych. Stopy zwrotu pochodzą z modelu statystycznego zbudowanego wyłącznie na wprowadzonych przez Ciebie liczbach, z dwustanowym przełącznikiem reżimów wzrost/kryzys i grubymi ogonami. Najbardziej elastyczny i najmniej zakotwiczony w rzeczywistości — do badania hipotetycznych rynków, a nie planowania wobec historii.",
+	"mode_parametric_title": "Nie używa danych historycznych. Stopy zwrotu pochodzą z modelu statystycznego zbudowanego wyłącznie na wprowadzonych przez Ciebie liczbach, jako mieszanka lat wzrostu i kryzysu z grubymi ogonami. Każdy rok jest losowany niezależnie od poprzedniego. Najbardziej elastyczny i najmniej zakotwiczony w rzeczywistości — do badania hipotetycznych rynków, a nie planowania wobec historii.",
 
 	"context_parametric_strong": "Nie używa danych historycznych.",
 	"context_parametric_rest": "Stopy zwrotu pochodzą z modelu statystycznego zbudowanego wyłącznie na liczbach wpisanych poniżej. Najbardziej elastyczny, najmniej zakotwiczony w tym, co rynki naprawdę zrobiły.",
